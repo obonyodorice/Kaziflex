@@ -6,7 +6,6 @@ from django.shortcuts import redirect
 
 
 def role_required(*roles):
-    """Only let logged-in users with one of these roles into a view ("worker", "employer", "admin")."""
 
     def decorator(view):
         @wraps(view)

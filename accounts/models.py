@@ -5,10 +5,6 @@ from django.db.models import Avg
 
 
 class User(AbstractUser):
-    """One user table for everybody. `role` decides which portal they see.
-
-    Workers and employers log in with their phone number (we store it as the username too).
-    """
 
     class Role(models.TextChoices):
         WORKER = "worker", "Worker"
@@ -23,7 +19,7 @@ class User(AbstractUser):
     )
     is_verified = models.BooleanField(default=False, help_text="Checked by a KaziFlex administrator")
 
-    REQUIRED_FIELDS = ["phone"]   # asked for by `createsuperuser`
+    REQUIRED_FIELDS = ["phone"] 
 
     def save(self, *args, **kwargs):
         if self.is_superuser:
@@ -63,7 +59,6 @@ class WorkerProfile(models.Model):
 
     @property
     def average_rating(self):
-        """Average of the scores employers gave this worker (None if nobody has rated yet)."""
         result = self.applications.filter(ratings__given_by="employer").aggregate(avg=Avg("ratings__score"))
         return result["avg"]
 
@@ -85,15 +80,13 @@ class EmployerProfile(models.Model):
 
     @property
     def average_rating(self):
-        """Average of the scores workers gave this employer."""
-        from workforce.models import Rating   # imported here to avoid a circular import
+        from workforce.models import Rating  
 
         result = Rating.objects.filter(application__job__employer=self, given_by="worker").aggregate(avg=Avg("score"))
         return result["avg"]
 
 
 class Notification(models.Model):
-    """A short message shown in the bell menu, e.g. 'You have been selected for Warehouse Assistants'."""
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
     title = models.CharField(max_length=120)
