@@ -10,7 +10,6 @@ from .services import current_subscription
 
 @employer_required
 def plans(request):
-    """Employer sees the subscription plans and any subscription they already have."""
     employer = request.user.employer_profile
     return render(request, "billing/plans.html", {
         "plans": Plan.objects.filter(is_active=True),
@@ -23,7 +22,6 @@ def plans(request):
 @employer_required
 @require_POST
 def subscribe(request, pk):
-    """Requests a plan. An administrator activates it once payment is confirmed (M-Pesa will be automated later)."""
     plan = get_object_or_404(Plan, pk=pk, is_active=True)
     employer = request.user.employer_profile
     if employer.subscriptions.filter(status=Subscription.Status.PENDING).exists():
