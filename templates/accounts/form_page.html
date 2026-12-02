@@ -1,0 +1,51 @@
+{% extends request.user.is_authenticated|yesno:"portal_base.html,base.html" %}
+{% comment %}
+  ONE template for every simple form page: login, both register forms, worker profile and business profile.
+  The view passes: form, title, subtitle, button.
+  Logged-in users see it inside the dashboard layout; visitors see a centred card.
+{% endcomment %}
+
+{% block title %}{{ title }} - KaziFlex{% endblock %}
+
+{% block page %}
+{% with name=request.resolver_match.url_name %}
+
+{% if user.is_authenticated %}<div class="form-panel">{% else %}<div class="auth-wrap"><div class="auth-card">{% endif %}
+
+  <h1 class="h4 fw-bold text-navy mb-1">{{ title }}</h1>
+  {% if subtitle %}<p class="text-secondary mb-4">{{ subtitle }}</p>{% endif %}
+
+  <form method="post" enctype="multipart/form-data" class="kf-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+
+    {% for field in form %}
+      <div class="mb-3">
+        {% if field.widget_type == "checkbox" %}
+          <label for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>
+        {% else %}
+          <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+          {{ field }}
+        {% endif %}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {% for error in field.errors %}<div class="text-danger small mt-1"><i class="bi bi-exclamation-circle"></i> {{ error }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+
+    <button type="submit" class="btn btn-primary w-100 mt-2">{{ button|default:"Save" }}</button>
+  </form>
+
+  {% if name == "login" %}
+    <p class="text-center text-secondary mt-4 mb-0">New to KaziFlex?
+      <a href="{% url 'accounts:register' 'worker' %}" class="fw-semibold">Find work</a> or
+      <a href="{% url 'accounts:register' 'employer' %}" class="fw-semibold">hire workers</a></p>
+  {% elif name == "register" %}
+    <p class="text-center text-secondary mt-4 mb-0">Already have an account? <a href="{% url 'accounts:login' %}" class="fw-semibold">Log in</a>
+      {% if role == "worker" %}<br>Looking to hire instead? <a href="{% url 'accounts:register' 'employer' %}" class="fw-semibold">Register as an employer</a>
+      {% else %}<br>Looking for work instead? <a href="{% url 'accounts:register' 'worker' %}" class="fw-semibold">Register as a worker</a>{% endif %}</p>
+  {% endif %}
+
+{% if user.is_authenticated %}</div>{% else %}</div></div>{% endif %}
+
+{% endwith %}
+{% endblock %}
