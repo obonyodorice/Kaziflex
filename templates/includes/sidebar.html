@@ -1,0 +1,90 @@
+{% with current=request.resolver_match.view_name %}
+<aside class="portal-sidebar">
+  <div class="offcanvas-lg offcanvas-start portal-offcanvas" tabindex="-1" id="portalSidebar" aria-label="Main menu">
+
+    <div class="offcanvas-header d-lg-none justify-content-end">
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" data-bs-target="#portalSidebar" aria-label="Close"></button>
+    </div>
+
+    <nav class="offcanvas-body">
+
+      <a class="side-brand" href="{% url 'accounts:dashboard' %}">
+        {% include "includes/logo.html" %}
+        <span><strong>Kazi<span>Flex</span></strong><small>Work &bull; Hire &bull; Grow</small></span>
+      </a>
+
+      <div class="side-user">
+        {% if user.is_employer and user.employer_profile.logo %}
+          <img class="avatar" src="{{ user.employer_profile.logo.url }}" alt="">
+        {% elif user.is_worker and user.worker_profile.photo %}
+          <img class="avatar" src="{{ user.worker_profile.photo.url }}" alt="">
+        {% else %}
+          <span class="avatar">{% if user.is_employer %}{{ user.employer_profile.business_name|slice:":1"|upper }}{% else %}{{ user.display_name|slice:":1"|upper }}{% endif %}</span>
+        {% endif %}
+        <div>
+          <strong>{% if user.is_employer %}{{ user.employer_profile.business_name }}{% else %}{{ user.display_name }}{% endif %}</strong>
+          {% if user.is_platform_admin %}<small class="muted">Administrator</small>
+          {% elif user.is_verified %}<small><i class="bi bi-patch-check-fill"></i> Verified {{ user.get_role_display }}</small>
+          {% else %}<small class="muted">{{ user.get_role_display }} &middot; not verified yet</small>{% endif %}
+        </div>
+      </div>
+
+      {% if user.is_employer %}
+        <a class="side-link {% if current == 'jobs:employer_dashboard' %}active{% endif %}" href="{% url 'jobs:employer_dashboard' %}"><i class="bi bi-house-door-fill"></i> Dashboard</a>
+        <a class="side-link {% if current == 'jobs:post' or current == 'jobs:confirm' %}active{% endif %}" href="{% url 'jobs:post' %}"><i class="bi bi-plus-circle"></i> Post a Job</a>
+        <a class="side-link {% if current == 'jobs:my_jobs' or current == 'jobs:applicants' or current == 'jobs:edit' %}active{% endif %}" href="{% url 'jobs:my_jobs' %}"><i class="bi bi-briefcase"></i> My Jobs &amp; Applicants</a>
+        <a class="side-link {% if current == 'jobs:find_workers' or current == 'accounts:worker_detail' %}active{% endif %}" href="{% url 'jobs:find_workers' %}"><i class="bi bi-search"></i> Find Workers</a>
+        <a class="side-link {% if current == 'workforce:workforce' %}active{% endif %}" href="{% url 'workforce:workforce' %}"><i class="bi bi-people"></i> My Workforce</a>
+        <a class="side-link {% if current == 'workforce:attendance' or current == 'workforce:payments' or current == 'workforce:record_payment' %}active{% endif %}" href="{% url 'workforce:attendance' %}"><i class="bi bi-calendar-check"></i> Attendance &amp; Payments</a>
+        <a class="side-link {% if current == 'accounts:notifications' %}active{% endif %}" href="{% url 'accounts:notifications' %}">
+          <i class="bi bi-bell"></i> Notifications
+          {% if unread_notifications %}<span class="badge rounded-pill bg-danger ms-auto">{{ unread_notifications }}</span>{% endif %}
+        </a>
+        <a class="side-link {% if current == 'accounts:employer_profile' %}active{% endif %}" href="{% url 'accounts:employer_profile' %}"><i class="bi bi-building"></i> Business Profile</a>
+
+      {% elif user.is_worker %}
+        <a class="side-link {% if current == 'jobs:worker_dashboard' %}active{% endif %}" href="{% url 'jobs:worker_dashboard' %}"><i class="bi bi-house-door-fill"></i> Home</a>
+        <a class="side-link {% if current == 'jobs:list' or current == 'jobs:detail' %}active{% endif %}" href="{% url 'jobs:list' %}"><i class="bi bi-search"></i> Find Jobs</a>
+        <a class="side-link {% if current == 'jobs:my_applications' or current == 'jobs:active' or current == 'jobs:completed' %}active{% endif %}" href="{% url 'jobs:my_applications' %}"><i class="bi bi-briefcase"></i> My Jobs</a>
+        <a class="side-link {% if current == 'accounts:notifications' %}active{% endif %}" href="{% url 'accounts:notifications' %}">
+          <i class="bi bi-bell"></i> Notifications
+          {% if unread_notifications %}<span class="badge rounded-pill bg-danger ms-auto">{{ unread_notifications }}</span>{% endif %}
+        </a>
+        <a class="side-link {% if current == 'accounts:worker_profile' %}active{% endif %}" href="{% url 'accounts:worker_profile' %}"><i class="bi bi-person"></i> My Profile</a>
+
+      {% else %}
+        <a class="side-link {% if current == 'core:admin_dashboard' %}active{% endif %}" href="{% url 'core:admin_dashboard' %}"><i class="bi bi-house-door-fill"></i> Dashboard</a>
+        <a class="side-link {% if current == 'core:admin_users' %}active{% endif %}" href="{% url 'core:admin_users' %}"><i class="bi bi-people"></i> Users</a>
+        <a class="side-link {% if current == 'core:admin_jobs' %}active{% endif %}" href="{% url 'core:admin_jobs' %}"><i class="bi bi-briefcase"></i> Jobs</a>
+        <a class="side-link {% if current == 'core:admin_subscriptions' %}active{% endif %}" href="{% url 'core:admin_subscriptions' %}"><i class="bi bi-credit-card"></i> Subscriptions</a>
+        <a class="side-link {% if current == 'core:admin_complaints' %}active{% endif %}" href="{% url 'core:admin_complaints' %}"><i class="bi bi-flag"></i> Complaints</a>
+        <a class="side-link {% if current == 'accounts:notifications' %}active{% endif %}" href="{% url 'accounts:notifications' %}">
+          <i class="bi bi-bell"></i> Notifications
+          {% if unread_notifications %}<span class="badge rounded-pill bg-danger ms-auto">{{ unread_notifications }}</span>{% endif %}
+        </a>
+        <a class="side-link" href="{% url 'admin:index' %}"><i class="bi bi-gear"></i> Django admin</a>
+      {% endif %}
+
+      <div class="side-bottom">
+        {% if user.is_employer %}
+          <div class="side-promo">
+            <strong><i class="bi bi-gem text-warning"></i> Upgrade to a plan</strong>
+            <p>Post more jobs for one monthly price.</p>
+            <a class="btn btn-accent btn-sm" href="{% url 'billing:plans' %}">View plans <i class="bi bi-arrow-right"></i></a>
+          </div>
+        {% elif user.is_worker %}
+          <div class="side-promo">
+            <strong><i class="bi bi-life-preserver text-warning"></i> Need help?</strong>
+            <p>Tell us if something went wrong.</p>
+            <a class="btn btn-accent btn-sm" href="{% url 'jobs:complaint' %}">Report a problem <i class="bi bi-arrow-right"></i></a>
+          </div>
+        {% endif %}
+        <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
+          <button type="submit" class="side-link side-logout"><i class="bi bi-box-arrow-right"></i> Log out</button>
+        </form>
+      </div>
+
+    </nav>
+  </div>
+</aside>
+{% endwith %}

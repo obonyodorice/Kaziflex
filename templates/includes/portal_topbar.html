@@ -1,0 +1,64 @@
+<header class="portal-topbar">
+  <div class="d-flex align-items-center gap-2 gap-md-3 px-3 px-lg-4" style="height: 4.25rem;">
+
+    <button class="btn btn-light d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#portalSidebar" aria-controls="portalSidebar" aria-label="Open menu">
+      <i class="bi bi-list fs-5"></i>
+    </button>
+    <a class="kf-brand d-lg-none" href="{% url 'accounts:dashboard' %}">{% include "includes/logo.html" %}</a>
+
+    {% if user.is_employer %}
+      <form class="topbar-search d-none d-md-block flex-grow-1" action="{% url 'jobs:find_workers' %}" method="get" role="search">
+        <i class="bi bi-search"></i><input type="search" name="q" placeholder="Search for workers..." aria-label="Search for workers">
+      </form>
+    {% elif user.is_worker %}
+      <form class="topbar-search d-none d-md-block flex-grow-1" action="{% url 'jobs:list' %}" method="get" role="search">
+        <i class="bi bi-search"></i><input type="search" name="q" placeholder="Search for jobs..." aria-label="Search for jobs">
+      </form>
+    {% elif user.is_platform_admin %}
+      <form class="topbar-search d-none d-md-block flex-grow-1" action="{% url 'core:admin_users' %}" method="get" role="search">
+        <i class="bi bi-search"></i><input type="search" name="q" placeholder="Search users by name or phone..." aria-label="Search users">
+      </form>
+    {% endif %}
+
+    <div class="ms-auto d-flex align-items-center gap-2">
+      {% if user.is_employer %}
+        <a class="btn btn-accent btn-sm d-none d-sm-inline-flex" href="{% url 'jobs:post' %}"><i class="bi bi-plus-lg me-1"></i> Post a Job</a>
+      {% elif user.is_worker %}
+        <a class="btn btn-accent btn-sm d-none d-sm-inline-flex" href="{% url 'jobs:list' %}"><i class="bi bi-search me-1"></i> Find Jobs</a>
+      {% endif %}
+
+      <a class="btn btn-light position-relative" href="{% url 'accounts:notifications' %}" aria-label="Notifications">
+        <i class="bi bi-bell fs-5"></i>
+        {% if unread_notifications %}
+          <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">{{ unread_notifications }}</span>
+        {% endif %}
+      </a>
+
+      <div class="dropdown">
+        <button class="btn btn-light d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+          <span class="avatar avatar-sm">{% if user.is_employer %}{{ user.employer_profile.business_name|slice:":1"|upper }}{% else %}{{ user.display_name|slice:":1"|upper }}{% endif %}</span>
+          <span class="d-none d-md-inline fw-semibold">{% if user.is_employer %}{{ user.employer_profile.business_name }}{% else %}{{ user.display_name }}{% endif %}</span>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow border-0">
+          <li><span class="dropdown-item-text small text-muted">{{ user.get_role_display }}{% if user.is_verified %} &middot; <i class="bi bi-patch-check-fill text-primary"></i> Verified{% endif %}</span></li>
+          <li><hr class="dropdown-divider"></li>
+          {% if user.is_employer %}
+            <li><a class="dropdown-item" href="{% url 'accounts:employer_profile' %}"><i class="bi bi-building me-2"></i>Business profile</a></li>
+            <li><a class="dropdown-item" href="{% url 'billing:plans' %}"><i class="bi bi-credit-card me-2"></i>Subscription and fees</a></li>
+          {% elif user.is_worker %}
+            <li><a class="dropdown-item" href="{% url 'accounts:worker_profile' %}"><i class="bi bi-person me-2"></i>My profile</a></li>
+          {% endif %}
+          {% if not user.is_platform_admin %}
+            <li><a class="dropdown-item" href="{% url 'jobs:complaint' %}"><i class="bi bi-flag me-2"></i>Report a problem</a></li>
+          {% endif %}
+          <li><hr class="dropdown-divider"></li>
+          <li>
+            <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
+              <button class="dropdown-item text-danger" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Log out</button>
+            </form>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</header>

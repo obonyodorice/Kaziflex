@@ -1,0 +1,6 @@
+<div class="chip-row mb-3">
+  <a class="chip {% if not status %}active{% endif %}" href="?">All</a>
+  {% for value, label in statuses %}
+    <a class="chip {% if status == value %}active{% endif %}" href="?status={{ value }}">{{ label }}</a>
+  {% endfor %}
+</div>

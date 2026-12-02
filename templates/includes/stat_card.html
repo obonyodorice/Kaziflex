@@ -1,0 +1,8 @@
+<div class="stat-card">
+  <span class="stat-icon bg-{{ tone|default:'primary' }}-subtle text-{{ tone|default:'primary' }}"><i class="bi {{ icon }}"></i></span>
+  <div>
+    <div class="stat-value">{{ value }}</div>
+    <div class="stat-label">{{ label }}</div>
+    {% if note_value %}<div class="stat-note">{{ note_value }} {{ note }}</div>{% endif %}
+  </div>
+</div>
