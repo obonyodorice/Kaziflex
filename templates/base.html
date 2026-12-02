@@ -27,7 +27,6 @@
   {% block messages %}{% include "includes/messages.html" %}{% endblock %}
 
   <main id="main" tabindex="-1">
-    {# Every page fills the "page" block. portal_base.html wraps it in the dashboard layout. #}
     {% block content %}{% block page %}{% endblock %}{% endblock %}
   </main>
 
