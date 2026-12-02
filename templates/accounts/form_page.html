@@ -1,10 +1,4 @@
 {% extends request.user.is_authenticated|yesno:"portal_base.html,base.html" %}
-{% comment %}
-  ONE template for every simple form page: login, both register forms, worker profile and business profile.
-  The view passes: form, title, subtitle, button.
-  Logged-in users see it inside the dashboard layout; visitors see a centred card.
-{% endcomment %}
-
 {% block title %}{{ title }} - KaziFlex{% endblock %}
 
 {% block page %}
