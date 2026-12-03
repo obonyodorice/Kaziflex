@@ -1,0 +1,150 @@
+{% extends request.user.is_authenticated|yesno:"portal_base.html,base.html" %}
+{% load humanize %}
+{% comment %}
+  One job in full. Context from the view:
+  job, is_owner, my_application, can_apply, apply_form, similar_jobs
+{% endcomment %}
+
+{% block title %}{{ job.title }} - KaziFlex{% endblock %}
+
+{% block page %}
+{% if not user.is_authenticated %}<div class="container py-4">{% endif %}
+
+<a href="{% if is_owner %}{% url 'jobs:my_jobs' %}{% else %}{% url 'jobs:list' %}{% endif %}" class="small"><i class="bi bi-arrow-left"></i> Back to {% if is_owner %}my jobs{% else %}all jobs{% endif %}</a>
+
+{% if job.moderation != "approved" and is_owner %}
+  <div class="alert alert-warning mt-3"><i class="bi bi-exclamation-triangle-fill me-1"></i>
+    This job is <strong>{{ job.get_moderation_display|lower }}</strong> and is hidden from workers. {{ job.admin_note }}</div>
+{% endif %}
+{% if job.status == "draft" and is_owner %}
+  <div class="alert alert-info mt-3">This job is a draft. Workers cannot see it yet.
+    <a href="{% url 'jobs:confirm' job.pk %}" class="fw-semibold">Review the posting fee and publish it</a>.</div>
+{% endif %}
+
+<div class="row g-4 mt-1">
+  <!-- ============ LEFT: the job ============ -->
+  <div class="col-lg-8">
+    <img class="job-hero-img mb-4" src="{{ job.image_url }}" alt="{{ job.title }}">
+
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <span class="badge text-bg-{{ job.status_style }}">{{ job.get_status_display }}</span>
+      <span class="badge text-bg-light border"><i class="bi {{ job.category.icon }}"></i> {{ job.category.name }}</span>
+    </div>
+    <h1 class="fw-bold text-navy mb-1">{{ job.title }}</h1>
+    <p class="text-secondary"><i class="bi bi-geo-alt"></i> {{ job.location }}</p>
+
+    <div class="fact-grid my-4">
+      <div class="fact"><small>Pay</small><strong>KES {{ job.pay_amount|floatformat:0|intcomma }}</strong> {{ job.get_pay_basis_display }}</div>
+      <div class="fact"><small>Job date</small><strong>{{ job.job_date|date:"D, j M Y" }}</strong></div>
+      <div class="fact"><small>Working hours</small><strong>{{ job.working_hours }}</strong></div>
+      <div class="fact"><small>Apply before</small><strong>{{ job.application_deadline|date:"j M Y" }}</strong></div>
+    </div>
+
+    <div class="portal-card mb-4">
+      <h2 class="h6 fw-bold">About this job</h2>
+      <p class="mb-0">{{ job.description|linebreaksbr }}</p>
+      {% if job.requirements %}
+        <h2 class="h6 fw-bold mt-4">Skills and requirements</h2>
+        <p class="mb-0">{{ job.requirements|linebreaksbr }}</p>
+      {% endif %}
+    </div>
+
+    <div class="portal-card">
+      <h2 class="h6 fw-bold">About the employer</h2>
+      <div class="d-flex align-items-center gap-3">
+        {% if job.employer.logo %}<img class="avatar" src="{{ job.employer.logo.url }}" alt="{{ job.employer.business_name }}">
+        {% else %}<span class="avatar">{{ job.employer.business_name|slice:":1"|upper }}</span>{% endif %}
+        <div>
+          <strong>{{ job.employer.business_name }}</strong>
+          {% if job.employer.user.is_verified %}<i class="bi bi-patch-check-fill text-primary" title="Verified employer"></i>{% endif %}
+          <div class="text-secondary small"><i class="bi bi-geo-alt"></i> {{ job.employer.location }}</div>
+          {% with rating=job.employer.average_rating %}
+            {% if rating %}<div class="small"><i class="bi bi-star-fill text-warning"></i> {{ rating|floatformat:1 }} from workers</div>{% endif %}
+          {% endwith %}
+        </div>
+      </div>
+      {% if job.employer.description %}<p class="mt-3 mb-0 text-secondary">{{ job.employer.description|truncatechars:240 }}</p>{% endif %}
+    </div>
+  </div>
+
+  <!-- ============ RIGHT: positions and the apply box ============ -->
+  <div class="col-lg-4">
+    <div class="portal-card mb-4">
+      <h2 class="h6 fw-bold">Positions</h2>
+      <div class="d-flex justify-content-between">
+        <span>{{ job.workers_recruited }} of {{ job.workers_required }} hired</span>
+        <strong class="{% if job.positions_remaining == 0 %}text-danger{% endif %}">
+          {% if job.positions_remaining == 0 %}Full{% else %}{{ job.positions_remaining }} left{% endif %}</strong>
+      </div>
+      <div class="progress mt-2" style="height: .6rem;" role="progressbar" aria-label="Positions filled" aria-valuenow="{{ job.fill_percent }}" aria-valuemin="0" aria-valuemax="100">
+        <div class="progress-bar {% if job.status == 'full' %}bg-danger{% elif job.status == 'almost_full' %}bg-warning{% else %}bg-success{% endif %}" style="width: {{ job.fill_percent }}%"></div>
+      </div>
+    </div>
+
+    <div class="apply-box mb-4">
+      {% if not user.is_authenticated %}
+        <h2 class="h5 fw-bold">Want this job?</h2>
+        <p class="text-secondary">Log in or create a free account to apply.</p>
+        <a class="btn btn-primary w-100 mb-2" href="{% url 'accounts:login' %}?next={{ request.path }}">Log in to apply</a>
+        <a class="btn btn-outline-primary w-100" href="{% url 'accounts:register' 'worker' %}">Create a free account</a>
+
+      {% elif user.is_worker %}
+        {% if my_application %}
+          <h2 class="h5 fw-bold">Your application</h2>
+          <span class="badge text-bg-{{ my_application.status_style }} fs-6 mb-2">{{ my_application.get_status_display }}</span>
+          {% if my_application.status == "accepted" %}<p class="mb-2"><i class="bi bi-check-circle-fill text-success"></i> You have been selected. Please be there on <strong>{{ job.job_date|date:"j M" }}</strong>, {{ job.working_hours }}.</p>
+          {% elif my_application.status == "shortlisted" %}<p class="mb-2">The employer has shortlisted you. You will be notified of the final decision.</p>
+          {% elif my_application.status == "rejected" %}<p class="mb-2">You were not selected for this job. Keep looking, there are more jobs waiting.</p>
+          {% elif my_application.status == "withdrawn" %}<p class="mb-2">You withdrew your application.</p>
+          {% else %}<p class="mb-2">The employer has received your application and will reply in your notifications.</p>{% endif %}
+          {% if my_application.can_withdraw %}
+            <form method="post" action="{% url 'jobs:withdraw' my_application.pk %}" onsubmit="return confirm('Withdraw your application?');">{% csrf_token %}
+              <button class="btn btn-outline-danger btn-sm">Withdraw application</button>
+            </form>
+          {% endif %}
+
+        {% elif can_apply %}
+          <h2 class="h5 fw-bold">Apply for this job</h2>
+          <p class="text-secondary small">Free to apply. The employer will see your profile.</p>
+          <form method="post" action="{% url 'jobs:apply' job.pk %}" class="kf-form">{% csrf_token %}
+            <label for="{{ apply_form.note.id_for_label }}" class="form-label">{{ apply_form.note.label }}</label>
+            {{ apply_form.note }}
+            <button class="btn btn-primary btn-lg w-100 mt-3" type="submit"><i class="bi bi-send me-1"></i> Apply Now</button>
+          </form>
+
+        {% else %}
+          <h2 class="h5 fw-bold">Applications closed</h2>
+          <p class="mb-0 text-secondary">
+            {% if job.status == "full" %}All positions for this job have been filled.
+            {% elif job.recruitment_closed %}The employer has stopped taking applications.
+            {% elif job.status == "in_progress" or job.status == "completed" or job.status == "cancelled" %}This job is {{ job.get_status_display|lower }}.
+            {% else %}The application deadline has passed.{% endif %}
+          </p>
+          <a href="{% url 'jobs:list' %}" class="btn btn-primary w-100 mt-3">Find other jobs</a>
+        {% endif %}
+
+      {% elif is_owner %}
+        <h2 class="h5 fw-bold">Manage this job</h2>
+        <a class="btn btn-primary w-100 mb-2" href="{% url 'jobs:applicants' job.pk %}"><i class="bi bi-people me-1"></i> View applicants</a>
+        {% if job.is_editable %}<a class="btn btn-outline-primary w-100" href="{% url 'jobs:edit' job.pk %}"><i class="bi bi-pencil me-1"></i> Edit job</a>{% endif %}
+
+      {% else %}
+        <h2 class="h5 fw-bold">Viewing as {{ user.get_role_display|lower }}</h2>
+        <p class="text-secondary mb-0">Only workers can apply for jobs.</p>
+      {% endif %}
+    </div>
+
+    <p class="small text-secondary"><i class="bi bi-flag"></i>
+      {% if user.is_authenticated %}Something wrong with this job? <a href="{% url 'jobs:complaint' %}">Report a problem</a>.{% else %}Posted by a KaziFlex employer.{% endif %}</p>
+  </div>
+</div>
+
+{% if similar_jobs %}
+  <h2 class="h5 fw-bold text-navy mt-5 mb-3">More {{ job.category.name|lower }} jobs</h2>
+  <div class="row g-4">
+    {% for job in similar_jobs %}<div class="col-12 col-xl-6">{% include "includes/job_card.html" %}</div>{% endfor %}
+  </div>
+{% endif %}
+
+{% if not user.is_authenticated %}</div>{% endif %}
+{% endblock %}
