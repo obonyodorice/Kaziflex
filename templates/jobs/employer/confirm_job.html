@@ -1,0 +1,57 @@
+{% extends "portal_base.html" %}
+{% load humanize %}
+{% block title %}Confirm and publish - KaziFlex{% endblock %}
+
+{% block page %}
+<div class="page-head mb-4">
+  <h1>Confirm and publish</h1>
+  <p class="text-secondary mb-0">Check your job and the posting fee. The job only goes live when you confirm.</p>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="portal-card">
+      <div class="d-flex gap-3 mb-3">
+        <img class="thumb" style="width: 5rem; height: 5rem;" src="{{ job.image_url }}" alt="">
+        <div>
+          <h2 class="h5 fw-bold mb-1">{{ job.title }}</h2>
+          <span class="badge text-bg-light border"><i class="bi {{ job.category.icon }}"></i> {{ job.category.name }}</span>
+        </div>
+      </div>
+      <div class="fact-grid">
+        <div class="fact"><small>Location</small><strong>{{ job.location }}</strong></div>
+        <div class="fact"><small>Job date</small><strong>{{ job.job_date|date:"D, j M Y" }}</strong></div>
+        <div class="fact"><small>Apply before</small><strong>{{ job.application_deadline|date:"j M Y" }}</strong></div>
+        <div class="fact"><small>Hours</small><strong>{{ job.working_hours }}</strong></div>
+        <div class="fact"><small>Workers needed</small><strong>{{ job.workers_required }}</strong></div>
+        <div class="fact"><small>Worker pay</small><strong>KES {{ job.pay_amount|floatformat:0|intcomma }}</strong> {{ job.get_pay_basis_display }}</div>
+      </div>
+      <p class="mt-3 mb-0 text-secondary">{{ job.description|truncatechars:220 }}</p>
+      <a href="{% url 'jobs:edit' job.pk %}" class="btn btn-outline-primary btn-sm mt-3"><i class="bi bi-pencil me-1"></i> Edit this job</a>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="apply-box">
+      <h2 class="h5 fw-bold">KaziFlex posting fee</h2>
+      <div class="display-5 fw-bold text-navy my-2">
+        {% if quote.amount == 0 %}Free{% else %}KES {{ quote.amount|floatformat:0|intcomma }}{% endif %}
+      </div>
+      <p class="text-secondary">{{ quote.explanation }}</p>
+
+      {% if quote.reason == "standard" and quote.tier %}
+        <p class="small text-secondary">Fee band: {{ quote.tier.label }}.</p>
+      {% endif %}
+      {% if quote.reason == "standard" and quote.amount > 0 %}
+        <div class="alert alert-light border small">This fee will be recorded on your account as <strong>due</strong>. Online payment (M-Pesa) is coming soon.</div>
+      {% endif %}
+      <p class="small text-secondary"><i class="bi bi-info-circle"></i> The fee is separate from the workers' wages. You pay your workers directly.</p>
+
+      <form method="post">{% csrf_token %}
+        <button type="submit" class="btn btn-primary btn-lg w-100"><i class="bi bi-rocket-takeoff me-1"></i> Confirm and publish job</button>
+      </form>
+      <a href="{% url 'jobs:my_jobs' %}" class="btn btn-link w-100 mt-1">Save as draft for now</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
