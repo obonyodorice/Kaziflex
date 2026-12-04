@@ -1,0 +1,93 @@
+{% extends "portal_base.html" %}
+{% load humanize %}
+
+{% block title %}Subscription and Fees - KaziFlex{% endblock %}
+
+{% block page %}
+<div class="page-head mb-4">
+  <h1>Subscription &amp; Fees</h1>
+  <p class="text-secondary mb-0">See what posting a job costs, and choose a monthly plan if you post often.</p>
+</div>
+
+{% if current %}
+  <div class="alert alert-success d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <span><i class="bi bi-patch-check-fill me-1"></i> You are on the <strong>{{ current.plan.name }}</strong> plan until <strong>{{ current.expires_on|date:"j M Y" }}</strong>.
+      {% if current.plan.included_jobs %}It covers {{ current.plan.included_jobs }} job posting{{ current.plan.included_jobs|pluralize }} a month.{% else %}It covers unlimited job postings.{% endif %}</span>
+  </div>
+{% elif pending %}
+  <div class="alert alert-warning">
+    <i class="bi bi-hourglass-split me-1"></i> Your <strong>{{ pending.plan.name }}</strong> plan (KES {{ pending.amount|floatformat:0|intcomma }}) is waiting for payment.
+    A KaziFlex administrator will activate it once your payment is confirmed.
+  </div>
+{% elif free_posting_available %}
+  <div class="alert alert-info">
+    <i class="bi bi-gift-fill me-1"></i> <strong>Your first job posting is free.</strong> You do not need a plan to try KaziFlex.
+    <a href="{% url 'jobs:post' %}" class="fw-semibold">Post a job</a>
+  </div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+
+  {% for plan in plans %}
+    <div class="col-md-6 col-xl-4">
+      <div class="price-card {% if forloop.last %}dark{% endif %}">
+        <h2 class="h5 fw-bold">{{ plan.name }}</h2>
+        <div class="price">KES {{ plan.monthly_price|floatformat:0|intcomma }}<small class="fs-6 fw-normal"> / month</small></div>
+        <p class="small mb-0 {% if not forloop.last %}text-secondary{% endif %}">
+          {% if plan.included_jobs %}Covers {{ plan.included_jobs }} job posting{{ plan.included_jobs|pluralize }} a month{% else %}Covers unlimited job postings{% endif %}
+        </p>
+        <ul>{% for feature in plan.feature_list %}<li><i class="bi bi-check-circle-fill"></i>{{ feature }}</li>{% endfor %}</ul>
+
+        <form method="post" action="{% url 'billing:subscribe' plan.pk %}" class="mt-4">{% csrf_token %}
+          {% if current and current.plan_id == plan.pk %}
+            <button class="btn btn-secondary w-100" type="button" disabled>Your current plan</button>
+          {% elif pending %}
+            <button class="btn btn-secondary w-100" type="button" disabled>Request waiting for payment</button>
+          {% else %}
+            <button class="btn {% if forloop.last %}btn-accent{% else %}btn-primary{% endif %} w-100" type="submit">Choose {{ plan.name }}</button>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+  {% empty %}
+    <div class="col-12"><div class="portal-card text-secondary">Subscription plans will appear here.</div></div>
+  {% endfor %}
+
+  <div class="col-md-6 col-xl-4">
+    <div class="price-card">
+      <h2 class="h5 fw-bold">Pay per job</h2>
+      <p class="small text-secondary">No plan needed. The fee depends on how many workers the job needs.</p>
+      {% for tier in fee_tiers %}
+        <div class="tier-row"><span>{{ tier.label }}</span><strong>KES {{ tier.fee|floatformat:0|intcomma }}</strong></div>
+      {% empty %}
+        <p class="small text-secondary mb-0">Posting fees will be shown here.</p>
+      {% endfor %}
+      <p class="small text-secondary mt-3 mb-0"><i class="bi bi-info-circle"></i> Workers' wages are separate. You pay your workers directly.</p>
+    </div>
+  </div>
+</div>
+
+<p class="small text-secondary"><i class="bi bi-info-circle"></i> Online payment (M-Pesa) is coming soon. For now, a plan is activated by a KaziFlex administrator after your payment is confirmed.</p>
+
+<div class="portal-card p-0 mt-4">
+  <h2 class="h6 fw-bold p-3 mb-0 border-bottom">Posting fees on my account</h2>
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead class="table-light"><tr><th>Job</th><th>Workers needed</th><th>Why</th><th class="text-end">Fee</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for fee in posting_fees %}
+          <tr>
+            <td><a href="{% url 'jobs:applicants' fee.job_id %}">{{ fee.job.title }}</a><div class="small text-secondary">{{ fee.created_at|date:"j M Y" }}</div></td>
+            <td>{{ fee.workers_required }}</td>
+            <td>{{ fee.get_reason_display }}</td>
+            <td class="text-end">{% if fee.amount == 0 %}Free{% else %}KES {{ fee.amount|floatformat:0|intcomma }}{% endif %}</td>
+            <td><span class="badge text-bg-{% if fee.status == 'paid' %}success{% elif fee.status == 'due' %}warning{% else %}secondary{% endif %}">{{ fee.get_status_display }}</span></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-center text-secondary py-4">No jobs posted yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

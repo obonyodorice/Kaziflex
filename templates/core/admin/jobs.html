@@ -1,0 +1,62 @@
+{% extends "portal_base.html" %}
+
+{% block title %}Job moderation - KaziFlex Admin{% endblock %}
+
+{% block page %}
+<div class="page-head mb-3">
+  <h1>Job moderation</h1>
+  <p class="text-secondary mb-0">Check job posts. A flagged or removed job is hidden from workers and the employer is notified.</p>
+</div>
+
+<form method="get" class="portal-card kf-form mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4"><label class="form-label" for="moderation">Moderation</label>
+      <select id="moderation" name="moderation">
+        <option value="">All</option>
+        {% for value, label in moderations %}<option value="{{ value }}" {% if moderation == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></div>
+    <div class="col-md-4"><label class="form-label" for="status">Job status</label>
+      <select id="status" name="status">
+        <option value="">All</option>
+        {% for value, label in statuses %}{% if value != "draft" %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
+      </select></div>
+    <div class="col-md-2 d-grid"><button class="btn btn-primary">Filter</button></div>
+  </div>
+</form>
+
+{% for job in jobs %}
+  <div class="row-card">
+    <div class="row g-3 align-items-center">
+      <div class="col-lg-5 d-flex gap-3">
+        <img class="thumb" style="width: 4rem; height: 4rem;" src="{{ job.image_url }}" alt="">
+        <div>
+          <a class="fw-bold text-navy" href="{{ job.get_absolute_url }}">{{ job.title }}</a>
+          <div class="small text-secondary">{{ job.employer.business_name }} &middot; {{ job.category.name }} &middot; {{ job.location }}</div>
+          <div class="mt-1">
+            <span class="badge text-bg-{{ job.status_style }}">{{ job.get_status_display }}</span>
+            <span class="badge text-bg-{% if job.moderation == 'approved' %}success{% elif job.moderation == 'flagged' %}warning{% else %}danger{% endif %}">{{ job.get_moderation_display }}</span>
+            <span class="small text-secondary ms-1">{{ job.workers_recruited }}/{{ job.workers_required }} hired &middot; KES {{ job.pay_amount|floatformat:0 }} {{ job.get_pay_basis_display }}</span>
+          </div>
+          {% if job.admin_note %}<div class="small fst-italic mt-1">Note: {{ job.admin_note }}</div>{% endif %}
+        </div>
+      </div>
+
+      <div class="col-lg-7">
+        <form method="post" action="{% url 'core:admin_job_moderate' job.pk %}" class="kf-form">{% csrf_token %}
+          <div class="row g-2">
+            <div class="col-md-5"><input type="text" name="note" maxlength="200" placeholder="Note to the employer (optional)" value=""></div>
+            <div class="col-md-7 d-flex gap-2">
+              <button class="btn btn-success btn-sm flex-fill" name="action" value="approve" {% if job.moderation == "approved" %}disabled{% endif %}>Approve</button>
+              <button class="btn btn-warning btn-sm flex-fill" name="action" value="flag" {% if job.moderation == "flagged" %}disabled{% endif %}>Flag</button>
+              <button class="btn btn-danger btn-sm flex-fill" name="action" value="remove" {% if job.moderation == "removed" %}disabled{% endif %}>Remove</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{% empty %}
+  <div class="portal-card text-center py-5 text-secondary"><i class="bi bi-briefcase fs-1 d-block"></i>No jobs match these filters.</div>
+{% endfor %}
+<p class="small text-secondary">Showing up to 100 jobs.</p>
+{% endblock %}
