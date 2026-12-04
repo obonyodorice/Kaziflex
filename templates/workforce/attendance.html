@@ -1,0 +1,101 @@
+{% extends "portal_base.html" %}
+{% load humanize %}
+
+{% block title %}Attendance - KaziFlex{% endblock %}
+
+{% block page %}
+<div class="page-head mb-3">
+  <h1>Attendance</h1>
+  <p class="text-secondary mb-0">Mark who turned up. This is used to work out what each worker has earned.</p>
+</div>
+
+<ul class="nav nav-pills mb-4 gap-1">
+  <li class="nav-item"><a class="nav-link" href="{% url 'workforce:workforce' %}">My Workforce</a></li>
+  <li class="nav-item"><a class="nav-link" href="{% url 'workforce:payments' %}">Payments</a></li>
+  <li class="nav-item"><a class="nav-link active" href="{% url 'workforce:attendance' %}">Attendance</a></li>
+</ul>
+
+{% if not jobs %}
+  <div class="portal-card text-center py-5">
+    <i class="bi bi-calendar-x fs-1 text-secondary"></i>
+    <h2 class="h5 fw-bold mt-2">No jobs to mark yet</h2>
+    <p class="text-secondary">Attendance can be marked once you have accepted at least one worker on a published job.</p>
+    <a href="{% url 'jobs:my_jobs' %}" class="btn btn-primary">Go to my jobs</a>
+  </div>
+{% else %}
+
+  <form method="get" class="portal-card kf-form mb-4">
+    <label for="job-select" class="form-label">Choose a job</label>
+    <select id="job-select" name="job" onchange="this.form.submit()">
+      {% for j in jobs %}
+        <option value="{{ j.pk }}" {% if job.pk == j.pk %}selected{% endif %}>{{ j.title }} &middot; {{ j.job_date|date:"j M Y" }} ({{ j.get_status_display }})</option>
+      {% endfor %}
+    </select>
+    <noscript><button class="btn btn-primary mt-2">Show</button></noscript>
+  </form>
+
+  {% if job %}
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+      <img class="thumb" src="{{ job.image_url }}" alt="">
+      <div>
+        <h2 class="h5 fw-bold mb-0">{{ job.title }}</h2>
+        <span class="small text-secondary"><i class="bi bi-calendar-event"></i> From {{ job.job_date|date:"j M Y" }} &middot; KES {{ job.pay_amount|floatformat:0|intcomma }} {{ job.get_pay_basis_display }}</span>
+      </div>
+    </div>
+    {% if job.pay_basis == "hourly" %}
+      <div class="alert alert-info py-2 small"><i class="bi bi-clock"></i> This job is paid <strong>per hour</strong>, so enter the hours each worker worked.</div>
+    {% endif %}
+
+    {% for row in rows %}
+      {% with a=row.application %}
+      <div class="row-card">
+        <div class="row g-3 align-items-center">
+          <div class="col-lg-4 d-flex align-items-center gap-2">
+            {% if a.worker.photo %}<img class="avatar avatar-sm" src="{{ a.worker.photo.url }}" alt="">{% else %}<span class="avatar avatar-sm">{{ a.worker.user.display_name|slice:":1"|upper }}</span>{% endif %}
+            <div>
+              <a class="fw-semibold" href="{% url 'accounts:worker_detail' a.worker.pk %}">{{ a.worker.user.display_name }}</a>
+              <div class="small text-secondary"><i class="bi bi-telephone"></i> {{ a.worker.user.phone }}</div>
+            </div>
+          </div>
+
+          <div class="col-lg-8">
+            <form method="post" action="{% url 'workforce:mark_attendance' a.pk %}" class="kf-form">{% csrf_token %}
+              <div class="row g-2 align-items-end">
+                <div class="col-sm-4">
+                  <label for="{{ row.form.date.id_for_label }}" class="form-label small mb-1">Date</label>
+                  {{ row.form.date }}
+                </div>
+                {% if job.pay_basis == "hourly" %}
+                  <div class="col-sm-3">
+                    <label for="{{ row.form.hours.id_for_label }}" class="form-label small mb-1">Hours</label>
+                    {{ row.form.hours }}
+                  </div>
+                {% endif %}
+                <div class="col d-flex gap-2">
+                  {# A button with a name is sent only when pressed, so "Present" sets present=on and "Absent" sends nothing. #}
+                  <button type="submit" name="present" value="on" class="btn btn-success flex-fill"><i class="bi bi-check-lg me-1"></i> Present</button>
+                  <button type="submit" class="btn btn-outline-danger flex-fill"><i class="bi bi-x-lg me-1"></i> Absent</button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        {% if row.records %}
+          <div class="mt-3 d-flex flex-wrap gap-1 align-items-center">
+            <small class="text-secondary me-1">Recent:</small>
+            {% for r in row.records %}
+              <span class="badge text-bg-{% if r.present %}success{% else %}secondary{% endif %}">
+                {{ r.date|date:"j M" }} {% if r.present %}<i class="bi bi-check"></i>{% if r.hours %} {{ r.hours }}h{% endif %}{% else %}<i class="bi bi-x"></i>{% endif %}
+              </span>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+      {% endwith %}
+    {% empty %}
+      <div class="portal-card text-center text-secondary">No accepted workers on this job yet.</div>
+    {% endfor %}
+  {% endif %}
+{% endif %}
+{% endblock %}
