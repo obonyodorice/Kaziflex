@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% load static humanize %}
+
+{% block page %}
+
+<!-- HERO -->
+<section class="hero hero-cover">
+
+  <div class="hero-top">
+    <img class="hero-bg" src="{% static 'img/hero.jpg' %}" alt="" aria-hidden="true" fetchpriority="high" decoding="async">
+
+    <div class="container position-relative">
+      <div class="row align-items-center gy-4">
+        <div class="col-lg-6 hero-copy">
+          <span class="section-eyebrow">Casual jobs across Kenya</span>
+          <h1 class="mt-2">Find &amp; Hire Skilled Casual Workers <span>in Minutes</span></h1>
+          <p class="fs-5 hero-lead mt-3 mb-4">Cleaners, plumbers, loaders, builders, gardeners and event staff. Workers find real jobs near them. Employers post a job and choose the people they need.</p>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="{% url 'jobs:list' %}" class="btn btn-primary btn-lg"><i class="bi bi-search me-1"></i> Find Jobs</a>
+            <a href="{% url 'accounts:register' 'employer' %}" class="btn btn-accent btn-lg"><i class="bi bi-person-plus me-1"></i> Hire Workers</a>
+          </div>
+          <p class="small hero-note mt-3 mb-0"><i class="bi bi-check-circle-fill text-success"></i> Free for workers &nbsp; <i class="bi bi-check-circle-fill text-success"></i> First job posting free for employers</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="trust-bar">
+      <div class="row g-0">
+        <div class="col-6 col-lg-3 trust-item"><i class="bi bi-lightning-charge-fill"></i> Quick &amp; easy job posting</div>
+        <div class="col-6 col-lg-3 trust-item"><i class="bi bi-patch-check-fill"></i> Verified workers and employers</div>
+        <div class="col-6 col-lg-3 trust-item"><i class="bi bi-geo-alt-fill"></i> Search jobs by location</div>
+        <div class="col-6 col-lg-3 trust-item"><i class="bi bi-receipt"></i> Clear pay and payment records</div>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+<!--CATEGORIES-->
+<section class="section">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+      <div>
+        <span class="section-eyebrow">Browse by work type</span>
+        <h2 class="section-title mt-1 mb-0">What kind of work are you looking for?</h2>
+      </div>
+      <a href="{% url 'jobs:list' %}" class="fw-semibold">See all jobs <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row g-3 row-cols-2 row-cols-md-3 row-cols-lg-5">
+      {% for category in categories %}
+        <div class="col">
+          <a class="category-tile" href="{% url 'jobs:list' %}?category={{ category.pk }}">
+            <img src="{{ category.image_url }}" alt="{{ category.name }}" loading="lazy">
+            <span class="label">
+              <strong><i class="bi {{ category.icon }} me-1"></i>{{ category.name }}</strong>
+              <small>{{ category.open_jobs }} open job{{ category.open_jobs|pluralize }}</small>
+            </span>
+          </a>
+        </div>
+      {% empty %}
+        <p class="text-secondary">Job categories will appear here once they are added.</p>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!--HOW IT WORKS-->
+<section class="section band-blue" id="how-it-works">
+  <div class="container">
+    <div class="text-center mb-4">
+      <span class="section-eyebrow">How KaziFlex works</span>
+      <h2 class="section-title mt-1">Simple for workers. Simple for employers.</h2>
+    </div>
+    <ul class="nav nav-pills kf-pills justify-content-center mb-4" id="howTabs" role="tablist">
+      <li class="nav-item" role="presentation"><button class="nav-link active" id="how-workers-tab" data-bs-toggle="pill" data-bs-target="#how-workers" type="button" role="tab" aria-controls="how-workers" aria-selected="true"><i class="bi bi-person-workspace me-1"></i> I'm a worker</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" id="how-employers-tab" data-bs-toggle="pill" data-bs-target="#how-employers" type="button" role="tab" aria-controls="how-employers" aria-selected="false"><i class="bi bi-building me-1"></i> I'm an employer</button></li>
+    </ul>
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="how-workers" role="tabpanel" aria-labelledby="how-workers-tab" tabindex="0">
+        <div class="row g-4">
+          <div class="col-lg-6">
+            <h3 class="h5 fw-bold text-navy mb-3">How it works for workers</h3>
+            <div class="accordion kf-accordion" id="hwAcc">
+              <div class="accordion-item">
+                <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#hw1" aria-expanded="false" aria-controls="hw1"><span class="step-num step-num-sm me-3">1</span>Create a free account</button></h4>
+                <div id="hw1" class="accordion-collapse collapse" data-bs-parent="#hwAcc"><div class="accordion-body text-secondary">Sign up with your phone number and tell us the work you can do.</div></div>
+              </div>
+              <div class="accordion-item">
+                <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#hw2" aria-expanded="false" aria-controls="hw2"><span class="step-num step-num-sm me-3">2</span>Browse jobs with photos</button></h4>
+                <div id="hw2" class="accordion-collapse collapse" data-bs-parent="#hwAcc"><div class="accordion-body text-secondary">See the kind of work, the pay, the place and how many positions are left.</div></div>
+              </div>
+              <div class="accordion-item">
+                <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#hw3" aria-expanded="false" aria-controls="hw3"><span class="step-num step-num-sm me-3">3</span>Apply in one tap</button></h4>
+                <div id="hw3" class="accordion-collapse collapse" data-bs-parent="#hwAcc"><div class="accordion-body text-secondary">The employer receives your application and your profile.</div></div>
+              </div>
+              <div class="accordion-item">
+                <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#hw4" aria-expanded="false" aria-controls="hw4"><span class="step-num step-num-sm me-3">4</span>Get notified</button></h4>
+                <div id="hw4" class="accordion-collapse collapse" data-bs-parent="#hwAcc"><div class="accordion-body text-secondary">You are told as soon as you are shortlisted, selected or not selected.</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <h3 class="h5 fw-bold text-navy mb-3">Why workers use KaziFlex</h3>
+<div class="accordion kf-accordion" id="wbAcc">
+        <div class="accordion-item">
+          <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#wb1" aria-expanded="false" aria-controls="wb1"><i class="bi bi-wallet2 me-3"></i>Free to join and apply</button></h4>
+          <div id="wb1" class="accordion-collapse collapse" data-bs-parent="#wbAcc"><div class="accordion-body text-secondary">Workers never pay to register, browse or apply.</div></div>
+        </div>
+        <div class="accordion-item">
+          <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#wb2" aria-expanded="false" aria-controls="wb2"><i class="bi bi-image me-3"></i>See the work first</button></h4>
+          <div id="wb2" class="accordion-collapse collapse" data-bs-parent="#wbAcc"><div class="accordion-body text-secondary">Every job shows a photo of the kind of work involved.</div></div>
+        </div>
+        <div class="accordion-item">
+          <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#wb3" aria-expanded="false" aria-controls="wb3"><i class="bi bi-people me-3"></i>Know your chances</button></h4>
+          <div id="wb3" class="accordion-collapse collapse" data-bs-parent="#wbAcc"><div class="accordion-body text-secondary">See how many places are filled and how many are left.</div></div>
+        </div>
+        <div class="accordion-item">
+          <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#wb4" aria-expanded="false" aria-controls="wb4"><i class="bi bi-bell me-3"></i>Never miss a reply</button></h4>
+          <div id="wb4" class="accordion-collapse collapse" data-bs-parent="#wbAcc"><div class="accordion-body text-secondary">Notifications tell you when an employer responds.</div></div>
+        </div>
+        </div>
+          </div>
+        </div>
+      </div>
+      <div class="tab-pane fade" id="how-employers" role="tabpanel" aria-labelledby="how-employers-tab" tabindex="0">
+        <div class="row g-4">
+          <div class="col-lg-6">
+            <h3 class="h5 fw-bold text-navy mb-3">How it works for employers</h3>
+            <div class="accordion kf-accordion" id="heAcc">
+              <div class="accordion-item">
+                <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#he1" aria-expanded="false" aria-controls="he1"><span class="step-num step-num-sm accent me-3">1</span>Post a job</button></h4>
+                <div id="he1" class="accordion-collapse collapse" data-bs-parent="#heAcc"><div class="accordion-body text-secondary">Say how many workers you need and what you will pay. You see the posting fee before you confirm.</div></div>
+              </div>
+              <div class="accordion-item">
+                <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#he2" aria-expanded="false" aria-controls="he2"><span class="step-num step-num-sm accent me-3">2</span>Review applicants</button></h4>
+                <div id="he2" class="accordion-collapse collapse" data-bs-parent="#heAcc"><div class="accordion-body text-secondary">Check profiles, experience and ratings. Shortlist, accept or reject.</div></div>
+              </div>
+              <div class="accordion-item">
+                <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#he3" aria-expanded="false" aria-controls="he3"><span class="step-num step-num-sm accent me-3">3</span>Fill exactly the places you need</button></h4>
+                <div id="he3" class="accordion-collapse collapse" data-bs-parent="#heAcc"><div class="accordion-body text-secondary">When every position is taken, the job closes to new applications automatically.</div></div>
+              </div>
+              <div class="accordion-item">
+                <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#he4" aria-expanded="false" aria-controls="he4"><span class="step-num step-num-sm accent me-3">4</span>Manage your workforce</button></h4>
+                <div id="he4" class="accordion-collapse collapse" data-bs-parent="#heAcc"><div class="accordion-body text-secondary">Mark attendance, record payments and rate your workers.</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <h3 class="h5 fw-bold text-navy mb-3">Why employers use KaziFlex</h3>
+<div class="accordion kf-accordion" id="ebAcc">
+        <div class="accordion-item">
+          <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#eb1" aria-expanded="false" aria-controls="eb1"><i class="bi bi-bullseye me-3"></i>Hire the right number</button></h4>
+          <div id="eb1" class="accordion-collapse collapse" data-bs-parent="#ebAcc"><div class="accordion-body text-secondary">You can never accept more workers than the job needs.</div></div>
+        </div>
+        <div class="accordion-item">
+          <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#eb2" aria-expanded="false" aria-controls="eb2"><i class="bi bi-star me-3"></i>Know who you hire</button></h4>
+          <div id="eb2" class="accordion-collapse collapse" data-bs-parent="#ebAcc"><div class="accordion-body text-secondary">Profiles with experience, verification and past ratings.</div></div>
+        </div>
+        <div class="accordion-item">
+          <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#eb3" aria-expanded="false" aria-controls="eb3"><i class="bi bi-clipboard-check me-3"></i>Track your workforce</button></h4>
+          <div id="eb3" class="accordion-collapse collapse" data-bs-parent="#ebAcc"><div class="accordion-body text-secondary">Attendance and payment records for every worker.</div></div>
+        </div>
+        <div class="accordion-item">
+          <h4 class="accordion-header"><button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#eb4" aria-expanded="false" aria-controls="eb4"><i class="bi bi-cash-coin me-3"></i>Clear costs</button></h4>
+          <div id="eb4" class="accordion-collapse collapse" data-bs-parent="#ebAcc"><div class="accordion-body text-secondary">The posting fee is shown before you publish.</div></div>
+        </div>
+        </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!--FEATURED JOBS-->
+<section class="section">
+  <div class="container">
+    <div class="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
+      <div>
+        <span class="section-eyebrow">Open right now</span>
+        <h2 class="section-title mt-1 mb-0">Featured job opportunities</h2>
+      </div>
+      <a href="{% url 'jobs:list' %}" class="fw-semibold">View all jobs <i class="bi bi-arrow-right"></i></a>
+    </div>
+    <div class="row g-4">
+      {% for job in featured_jobs %}
+        <div class="col-12 col-md-6 col-lg-4">{% include "includes/job_card.html" %}</div>
+      {% empty %}
+        <div class="col-12">
+          <div class="panel text-center">
+            <i class="bi bi-briefcase fs-1 text-primary"></i>
+            <h3 class="h5 fw-bold mt-2">No open jobs yet</h3>
+            <p class="text-secondary">Be the first to post a job. Your first posting is free.</p>
+            <a href="{% url 'accounts:register' 'employer' %}" class="btn btn-accent">Post a Job</a>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!--PRICING-->
+<section class="section band-blue" id="pricing">
+  <div class="container">
+    <div class="text-center mb-5">
+      <span class="section-eyebrow">Employer pricing</span>
+      <h2 class="section-title mt-1">Fair pricing that grows with your job</h2>
+      <p class="section-lead mx-auto">The posting fee depends on how many workers you need. Workers' wages are separate and are never part of our fee. Workers use KaziFlex free of charge.</p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-4">
+        <div class="price-card dark">
+          <span class="badge text-bg-success mb-2">Try it free</span>
+          <h3 class="h5 fw-bold">Introductory posting</h3>
+          <div class="price">KES 0</div>
+          <p class="text-light mb-3">Your first job posting is free, so you can see how KaziFlex works.</p>
+          <a href="{% url 'accounts:register' 'employer' %}" class="btn btn-success w-100">Get started</a>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="price-card free">
+          <h3 class="h5 fw-bold">Pay per job posting</h3>
+          <p class="text-secondary small">Based on the number of workers you need:</p>
+          {% for tier in fee_tiers %}
+            <div class="tier-row"><span>{{ tier.label }}</span><strong>KES {{ tier.fee|floatformat:0|intcomma }}</strong></div>
+          {% empty %}
+            <p class="text-secondary small mb-0">Posting fees will be shown here.</p>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="price-card dark">
+          <h3 class="h5 fw-bold">Monthly subscriptions</h3>
+          {% for plan in plans %}
+            <div class="{% if not forloop.last %}pb-3 mb-3 border-bottom border-secondary{% endif %}">
+              <div class="d-flex justify-content-between align-items-baseline">
+                <strong>{{ plan.name }}</strong>
+                <span class="price fs-4">KES {{ plan.monthly_price|floatformat:0|intcomma }}<small class="fs-6 fw-normal"> / month</small></span>
+              </div>
+              <ul>
+                {% for feature in plan.feature_list %}<li><i class="bi bi-check-circle-fill"></i>{{ feature }}</li>{% endfor %}
+              </ul>
+            </div>
+          {% empty %}
+            <p class="mb-0">Subscription plans will be shown here.</p>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!--TESTIMONIALS-->
+{% if testimonials %}
+<section class="section">
+  <div class="container">
+    <div class="text-center mb-5">
+      <span class="section-eyebrow">What people say</span>
+      <h2 class="section-title mt-1">Words from our community</h2>
+    </div>
+    <div class="row g-4">
+      {% for t in testimonials %}
+        <div class="col-md-4">
+          <div class="panel">
+            <div class="stars mb-2"><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i><i class="bi bi-star-fill"></i></div>
+            <p class="quote">&ldquo;{{ t.quote }}&rdquo;</p>
+            <div class="d-flex align-items-center gap-2 mt-3">
+              {% if t.photo %}<img class="avatar avatar-sm" src="{{ t.photo.url }}" alt="{{ t.name }}">{% else %}<span class="avatar avatar-sm">{{ t.name|slice:":1" }}</span>{% endif %}
+              <div><strong>{{ t.name }}</strong><br><small class="text-secondary">{{ t.description }}</small></div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!--SHARE THE PLATFORM-->
+<section class="section pb-0">
+  <div class="container">{% include "includes/share_platform.html" %}</div>
+</section>
+
+<!--FINAL CALL TO ACTION-->
+<section class="section band-blue mt-5">
+  <div class="container">
+    <div class="cta-band text-center">
+      <h2 class="fw-bold mb-2">Ready to get started?</h2>
+      <p class="mb-4 opacity-75">Join KaziFlex today. It takes about two minutes.</p>
+      <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a href="{% url 'accounts:register' 'worker' %}" class="btn btn-primary btn-lg">I want to find work</a>
+        <a href="{% url 'accounts:register' 'employer' %}" class="btn btn-accent btn-lg">I want to hire workers</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+{% endblock %}
