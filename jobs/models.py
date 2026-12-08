@@ -1,7 +1,6 @@
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.urls import reverse
 from django.utils import timezone
 
 
@@ -36,6 +35,7 @@ class Job(models.Model):
 
     RECRUITING_STATUSES = (Status.OPEN, Status.ALMOST_FULL, Status.FULL)
     ACTIVE_STATUSES = (Status.OPEN, Status.ALMOST_FULL, Status.FULL, Status.IN_PROGRESS)
+    # Bootstrap colour name used for each status badge.
     STATUS_STYLES = {
         "draft": "secondary", "open": "success", "almost_full": "warning", "full": "danger",
         "in_progress": "primary", "completed": "dark", "cancelled": "secondary",
@@ -80,7 +80,7 @@ class Job(models.Model):
             raise ValidationError({"application_deadline": "The deadline must be on or before the job date."})
 
     def get_absolute_url(self):
-        return reverse("jobs:detail", args=[self.pk])
+        return f"/jobs/{self.pk}/"     
 
     @property
     def positions_remaining(self):

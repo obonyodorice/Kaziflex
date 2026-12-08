@@ -75,7 +75,6 @@ class ComplaintForm(forms.ModelForm):
 
     def __init__(self, user, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        
         if user.is_employer:
             jobs = Job.objects.filter(employer=user.employer_profile)
         else:

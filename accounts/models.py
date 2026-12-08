@@ -85,15 +85,13 @@ class EmployerProfile(models.Model):
 
     @property
     def average_rating(self):
-        """Average of the scores workers gave this employer."""
-        from workforce.models import Rating   # imported here to avoid a circular import
+        from workforce.models import Rating 
 
         result = Rating.objects.filter(application__job__employer=self, given_by="worker").aggregate(avg=Avg("score"))
         return result["avg"]
 
 
 class Notification(models.Model):
-    """A short message shown in the bell menu, e.g. 'You have been selected for Warehouse Assistants'."""
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
     title = models.CharField(max_length=120)

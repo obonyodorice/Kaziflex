@@ -8,13 +8,11 @@ from .utils import PHONE_PATTERN, looks_like_phone, normalize_phone
 
 
 class PhoneAuthenticationForm(AuthenticationForm):
-    """Login form where the 'username' is the phone number (any common format is accepted)."""
 
     username = forms.CharField(label="Phone number", widget=forms.TextInput(attrs={"autofocus": True, "inputmode": "tel"}))
 
     def clean_username(self):
         value = self.cleaned_data["username"].strip()
-        # The site owner's admin account may log in with a normal username such as "admin".
         return normalize_phone(value) if looks_like_phone(value) else value
 
 
