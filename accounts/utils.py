@@ -4,6 +4,7 @@ PHONE_PATTERN = re.compile(r"^0[17]\d{8}$")   # Kenyan mobile: 07xx xxx xxx or 0
 
 
 def looks_like_phone(raw):
+    """True if the text only contains digits, spaces, +, - and brackets."""
     return bool(re.fullmatch(r"[\d\s+\-()]+", (raw or "").strip()))
 
 
