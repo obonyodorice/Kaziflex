@@ -3,8 +3,6 @@ from django.utils import timezone
 
 
 class FeeTier(models.Model):
-    """What KaziFlex charges to post a job, based on how many workers it needs.
-    The workers' wages are separate and are never part of this fee."""
 
     min_workers = models.PositiveSmallIntegerField()
     max_workers = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Leave empty for 'and above'")
@@ -27,7 +25,6 @@ class FeeTier(models.Model):
 
 
 class Plan(models.Model):
-    """A monthly employer subscription."""
 
     name = models.CharField(max_length=60)
     monthly_price = models.DecimalField("price per month (KES)", max_digits=8, decimal_places=2)
@@ -50,7 +47,6 @@ class Plan(models.Model):
 
 
 class Subscription(models.Model):
-    """An employer's subscription. For now an administrator activates it by hand once payment is confirmed."""
 
     class Status(models.TextChoices):
         PENDING = "pending", "Waiting for payment"
@@ -78,7 +74,6 @@ class Subscription(models.Model):
 
 
 class PostingFee(models.Model):
-    """One row per published job: what the employer was charged (or why it was free)."""
 
     class Reason(models.TextChoices):
         INTRO_FREE = "intro_free", "Free introductory posting"
