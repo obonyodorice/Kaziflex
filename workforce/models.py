@@ -4,7 +4,6 @@ from django.utils import timezone
 
 
 class Attendance(models.Model):
-
     application = models.ForeignKey("jobs.Application", on_delete=models.CASCADE, related_name="attendance_records")
     date = models.DateField(default=timezone.localdate)
     present = models.BooleanField(default=True)
