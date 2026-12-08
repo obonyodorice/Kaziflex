@@ -3,6 +3,7 @@ from django.templatetags.static import static
 
 
 class Category(models.Model):
+    """A kind of casual work (Cleaning, Plumbing...). Used by jobs and by workers' skills."""
 
     name = models.CharField(max_length=60, unique=True)
     slug = models.SlugField(unique=True)
@@ -26,6 +27,7 @@ class Category(models.Model):
 
 
 class Testimonial(models.Model):
+    """Shown on the landing page. Only add real feedback from real users."""
 
     name = models.CharField(max_length=80)
     description = models.CharField(max_length=120, help_text='e.g. "Cleaner, Mombasa" or "Hardware shop owner, Nakuru"')
