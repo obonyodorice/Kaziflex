@@ -4,8 +4,8 @@ from django.contrib.messages import constants as message_constants
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# --- Development settings. Change SECRET_KEY and set DEBUG = False before going live. ---
-SECRET_KEY = "django-insecure-kaziflex-development-key-change-me"
+# Development settings. Change SECRET_KEY and set DEBUG = False before going live
+SECRET_KEY = "django-insecure-+&!"
 DEBUG = True
 ALLOWED_HOSTS = []
 
@@ -26,7 +26,7 @@ INSTALLED_APPS = [
     "jobs",
     "workforce",
     "billing",
-    "api",          # the JSON API used by the React app in frontend/
+    "api",         
 ]
 
 MIDDLEWARE = [
@@ -44,7 +44,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],      # only Django's own admin pages use templates now
+        "DIRS": [],     
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -68,7 +68,6 @@ DATABASES = {
 
 AUTH_USER_MODEL = "accounts.User"
 
-# Workers may not be used to long passwords, so the minimum is 6 characters.
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 6}},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
@@ -86,16 +85,13 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-
-# Bootstrap calls the red alert "danger", Django calls it "error".
 MESSAGE_TAGS = {message_constants.ERROR: "danger"}
 
-# ---------------------------------------------------------------- API (Django REST Framework)
+#API (Django REST Framework)
 REST_FRAMEWORK = {
-    # React sends the login token in the header:  Authorization: Token <key>
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"],
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],   # public endpoints say AllowAny themselves
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],   
     "DEFAULT_PAGINATION_CLASS": "api.pagination.StandardPagination",
     "EXCEPTION_HANDLER": "api.exceptions.kaziflex_exception_handler",
-    "COERCE_DECIMAL_TO_STRING": False,    # money comes out as numbers, not "1500.00" strings
+    "COERCE_DECIMAL_TO_STRING": False,   
 }
