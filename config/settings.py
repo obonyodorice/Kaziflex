@@ -17,12 +17,16 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.humanize",
+    # API for the React frontend
+    "rest_framework",
+    "rest_framework.authtoken",
     # KaziFlex apps
     "core",
     "accounts",
     "jobs",
     "workforce",
     "billing",
+    "api",          # the JSON API used by the React app in frontend/
 ]
 
 MIDDLEWARE = [
@@ -40,7 +44,7 @@ ROOT_URLCONF = "config.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [BASE_DIR / "templates"],
+        "DIRS": [],      # only Django's own admin pages use templates now
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -48,8 +52,6 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
-                # Number of unread notifications for the navbar bell.
-                "accounts.context_processors.unread_notifications",
             ],
         },
     },
@@ -84,9 +86,16 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-LOGIN_URL = "accounts:login"
-LOGIN_REDIRECT_URL = "accounts:dashboard"
-LOGOUT_REDIRECT_URL = "core:home"
 
 # Bootstrap calls the red alert "danger", Django calls it "error".
 MESSAGE_TAGS = {message_constants.ERROR: "danger"}
+
+# ---------------------------------------------------------------- API (Django REST Framework)
+REST_FRAMEWORK = {
+    # React sends the login token in the header:  Authorization: Token <key>
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],   # public endpoints say AllowAny themselves
+    "DEFAULT_PAGINATION_CLASS": "api.pagination.StandardPagination",
+    "EXCEPTION_HANDLER": "api.exceptions.kaziflex_exception_handler",
+    "COERCE_DECIMAL_TO_STRING": False,    # money comes out as numbers, not "1500.00" strings
+}

@@ -3,13 +3,10 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path
 
+# KaziFlex backend = a JSON API. The React app (a separate project) is the website people use.
 urlpatterns = [
-    path("django-admin/", admin.site.urls),   # Django's built-in admin (for the site owner)
-    path("accounts/", include("accounts.urls")),
-    path("", include("jobs.urls")),
-    path("", include("workforce.urls")),
-    path("", include("billing.urls")),
-    path("", include("core.urls")),
+    path("api/", include("api.urls")),         # everything React talks to
+    path("django-admin/", admin.site.urls),    # the site owner's admin: verify users, moderate jobs, plans, complaints...
 ]
 
 # Uploaded photos (job images, profile photos) are served by Django while developing.
