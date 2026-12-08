@@ -6,6 +6,7 @@ from .rules import decide_fee
 
 
 def fee_tier_for(workers):
+    """The FeeTier that applies to a job needing this many workers (or None if no tier matches)."""
     for tier in FeeTier.objects.all():
         if workers >= tier.min_workers and (tier.max_workers is None or workers <= tier.max_workers):
             return tier
@@ -18,6 +19,7 @@ def current_subscription(employer):
 
 
 def quote_posting_fee(employer, workers_required):
+    """Works out what posting a job costs. Shown to the employer BEFORE they confirm."""
     first_posting = not PostingFee.objects.filter(employer=employer).exists()
     tier = fee_tier_for(workers_required)
     standard_fee = tier.fee if tier else 0
@@ -39,6 +41,7 @@ def quote_posting_fee(employer, workers_required):
 
 
 def record_posting_fee(job):
+    """Saves the fee when a job is published. Real payment (M-Pesa) will be added later, so a charged fee stays 'due'."""
     quote = quote_posting_fee(job.employer, job.workers_required)
     return PostingFee.objects.create(
         job=job, employer=job.employer, workers_required=job.workers_required, amount=quote["amount"],
@@ -48,7 +51,7 @@ def record_posting_fee(job):
 
 
 def revenue_totals():
-
+    """Numbers for the admin revenue report."""
     fees = PostingFee.objects
     return {
         "fees_paid": fees.filter(status=PostingFee.Status.PAID).aggregate(t=Sum("amount"))["t"] or 0,
