@@ -35,14 +35,12 @@ import AdminJobs from "./pages/admin/Jobs.jsx";
 import AdminSubscriptions from "./pages/admin/Subscriptions.jsx";
 import AdminComplaints from "./pages/admin/Complaints.jsx";
 
-// "/dashboard" sends each person to their own portal (Django's accounts:dashboard).
 function DashboardRedirect() {
   const { user, loading } = useAuth();
   if (loading) return <Loading />;
   return <Navigate to={homeFor(user)} replace />;
 }
 
-// Every new page starts at the top (the browser did this for free with real page loads).
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => { if (!hash) window.scrollTo(0, 0); }, [pathname, hash]);
@@ -51,14 +49,12 @@ function ScrollToTop() {
 
 const only = (roles, page) => <RequireRole roles={roles}>{page}</RequireRole>;
 
-// The addresses below are the SAME as your Django URLs, so the links saved inside notifications
-// (like /jobs/5/ or /employer/jobs/5/applicants/) open the right page here.
 export default function App() {
   return (
     <>
       <ScrollToTop />
       <Routes>
-        {/* ---- visitors ---- */}
+
         <Route element={<PublicLayout />}>
           <Route path="/" element={<Home />} />
           <Route path="/accounts/login" element={<Login />} />
@@ -68,18 +64,15 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
 
-        {/* ---- pages that look different for visitors and signed-in people ---- */}
         <Route element={<AdaptiveLayout />}>
           <Route path="/jobs" element={<JobList />} />
           <Route path="/jobs/:id" element={<JobDetail />} />
         </Route>
 
-        {/* ---- signed-in portal (sidebar + top bar) ---- */}
         <Route element={<RequireRole><PortalLayout /></RequireRole>}>
           <Route path="/accounts/notifications" element={<Notifications />} />
           <Route path="/support/complaint" element={only(["worker", "employer"], <Complaint />)} />
 
-          {/* worker */}
           <Route path="/worker/dashboard" element={only(["worker"], <WorkerDashboard />)} />
           <Route path="/worker/jobs" element={only(["worker"], <WorkerJobs />)} />
           <Route path="/worker/jobs/active" element={only(["worker"], <WorkerJobs tab="active" />)} />
@@ -87,7 +80,6 @@ export default function App() {
           <Route path="/worker/applications/:id/rate" element={only(["worker"], <Rate />)} />
           <Route path="/accounts/worker/profile" element={only(["worker"], <WorkerProfile />)} />
 
-          {/* employer */}
           <Route path="/employer/dashboard" element={only(["employer"], <EmployerDashboard />)} />
           <Route path="/employer/jobs" element={only(["employer"], <EmployerJobs />)} />
           <Route path="/employer/jobs/new" element={only(["employer"], <JobForm />)} />
@@ -104,7 +96,6 @@ export default function App() {
           <Route path="/accounts/employer/profile" element={only(["employer"], <EmployerProfile />)} />
           <Route path="/accounts/worker/:id" element={only(["employer", "admin"], <WorkerDetail />)} />
 
-          {/* administrator (the old /portal/ pages) */}
           <Route path="/portal" element={only(["admin"], <AdminDashboard />)} />
           <Route path="/portal/users" element={only(["admin"], <AdminUsers />)} />
           <Route path="/portal/jobs" element={only(["admin"], <AdminJobs />)} />

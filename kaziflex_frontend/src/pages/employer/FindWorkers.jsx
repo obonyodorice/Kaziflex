@@ -3,7 +3,6 @@ import { useApi, useTitle } from "../../hooks.js";
 import { floatformat, pluralize } from "../../format.js";
 import { ErrorNote, Loading, Pagination } from "../../components/common.jsx";
 
-// jobs/employer/find_workers.html: employers search the worker directory.
 export default function FindWorkers() {
   useTitle("Find Workers - KaziFlex");
   const [params] = useSearchParams();

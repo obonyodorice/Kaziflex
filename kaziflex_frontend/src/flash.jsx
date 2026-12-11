@@ -1,10 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 
-// Django's "messages" framework, for React:   flash("success", "Saved.")
-// Shows an alert at the top of the page (same markup as includes/messages.html).
-// A message made just before navigating (flash(...); navigate(...)) is shown on the NEXT page, like Django does,
-// and disappears when the person moves on.
 const FlashContext = createContext(null);
 export const useFlash = () => useContext(FlashContext);
 

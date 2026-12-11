@@ -6,7 +6,6 @@ import { floatformat, intcomma, naturaltime } from "../../format.js";
 import { ErrorNote, Loading } from "../../components/common.jsx";
 import ShowMore from "../../components/ShowMore.jsx";
 
-// "Your Job Performance": the Chart.js line chart from the old template, same colours and options.
 function PerformanceChart({ chart }) {
   const canvas = useRef(null);
   useEffect(() => {
@@ -32,7 +31,6 @@ function PerformanceChart({ chart }) {
 
 const pillFor = (status) => (status === "applied" ? "pill-new" : status === "accepted" ? "pill-info" : status === "rejected" ? "pill-danger" : "pill-warn");
 
-// jobs/employer/dashboard.html
 export default function EmployerDashboard() {
   useTitle("Employer Dashboard - KaziFlex");
   const { data, error, loading } = useApi("/employer/dashboard/");
@@ -42,7 +40,7 @@ export default function EmployerDashboard() {
 
   return (
     <div className="dash-page">
-      {/* ============ welcome banner ============ */}
+
       <section className="welcome-banner mb-4">
         <div className="welcome-text">
           <h1>Welcome back, <span>{d.profile.business_name}</span>!</h1>
@@ -59,9 +57,8 @@ export default function EmployerDashboard() {
         </div>
       )}
 
-      {/* ============ four number tiles ============ */}
       <div className="row g-3 mb-4">
-        <div className="col-6 col-xl-3">
+        <div className="col-6 col-xl">
           <Link to="/employer/jobs" className="stat-tile tile-orange">
             <div className="d-flex align-items-center gap-3">
               <span className="tile-icon"><i className="bi bi-briefcase-fill" /></span>
@@ -70,7 +67,16 @@ export default function EmployerDashboard() {
             <span className="tile-link">View Jobs &rarr;</span>
           </Link>
         </div>
-        <div className="col-6 col-xl-3">
+        <div className="col-6 col-xl">
+          <Link to="/employer/jobs?status=completed" className="stat-tile tile-orange">
+            <div className="d-flex align-items-center gap-3">
+              <span className="tile-icon"><i className="bi bi-check2-circle" /></span>
+              <div><div className="tile-value">{d.completed_jobs}</div><div className="tile-label">Completed Jobs{d.completed_jobs ? <> &middot; <strong className="text-success">{d.completed_paid} paid</strong></> : null}</div></div>
+            </div>
+            <span className="tile-link">View Completed &rarr;</span>
+          </Link>
+        </div>
+        <div className="col-6 col-xl">
           <Link to="/employer/jobs" className="stat-tile tile-orange">
             <div className="d-flex align-items-center gap-3">
               <span className="tile-icon"><i className="bi bi-people-fill" /></span>
@@ -79,7 +85,7 @@ export default function EmployerDashboard() {
             <span className="tile-link">View Applicants &rarr;</span>
           </Link>
         </div>
-        <div className="col-6 col-xl-3">
+        <div className="col-6 col-xl">
           <Link to="/employer/workforce" className="stat-tile tile-orange">
             <div className="d-flex align-items-center gap-3">
               <span className="tile-icon"><i className="bi bi-check-lg" /></span>
@@ -88,7 +94,7 @@ export default function EmployerDashboard() {
             <span className="tile-link">View Workforce &rarr;</span>
           </Link>
         </div>
-        <div className="col-6 col-xl-3">
+        <div className="col-6 col-xl">
           <Link to="/employer/payments" className="stat-tile tile-orange">
             <div className="d-flex align-items-center gap-3">
               <span className="tile-icon"><i className="bi bi-wallet2" /></span>
@@ -100,7 +106,7 @@ export default function EmployerDashboard() {
       </div>
 
       <div className="row g-4 mb-4">
-        {/* ============ job performance chart ============ */}
+
         <div className="col-xl-7">
           <div className="dash-card">
             <div className="d-flex justify-content-between align-items-center mb-2">
@@ -124,7 +130,6 @@ export default function EmployerDashboard() {
           </div>
         </div>
 
-        {/* ============ recent applicants ============ */}
         <div className="col-xl-5">
           <div className="dash-card">
             <div className="d-flex justify-content-between align-items-center mb-1">
@@ -149,7 +154,6 @@ export default function EmployerDashboard() {
         </div>
       </div>
 
-      {/* ============ upgrade banner ============ */}
       <div className="promo-banner">
         <div><strong>Grow your business with KaziFlex</strong><span>Hire skilled and reliable workers, anytime.</span></div>
         <Link className="btn btn-accent btn-sm" to="/employer/subscription">Upgrade Plan <i className="bi bi-arrow-right" /></Link>

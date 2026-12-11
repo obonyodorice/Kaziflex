@@ -6,7 +6,6 @@ import { useApi, useTitle } from "../../hooks.js";
 import { floatformat } from "../../format.js";
 import { ErrorNote, Loading } from "../../components/common.jsx";
 
-// One job's row. The note box belongs to this row, so it keeps its own text.
 function ModerationRow({ job, onDone }) {
   const { flash } = useFlash();
   const [note, setNote] = useState("");
@@ -51,7 +50,6 @@ function ModerationRow({ job, onDone }) {
   );
 }
 
-// core/admin/jobs.html: job moderation. Approve, flag or remove a job (and tell the employer why).
 export default function AdminJobs() {
   useTitle("Job moderation - KaziFlex Admin");
   const [params] = useSearchParams();

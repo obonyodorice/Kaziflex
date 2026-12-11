@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, errorText, fieldErrors } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { useFlash } from "../flash.jsx";
@@ -6,7 +6,6 @@ import { useApi, useTitle } from "../hooks.js";
 import { Loading } from "../components/common.jsx";
 import { CheckRow, FormPage, Row, asList } from "../components/forms.jsx";
 
-// A "Currently: file" line + a file chooser, like Django's file field.
 function FileField({ id, label, current, onPick, errors }) {
   return (
     <Row id={id} label={label} errors={errors}>
@@ -16,8 +15,35 @@ function FileField({ id, label, current, onPick, errors }) {
   );
 }
 
-// ------------------------------------------------------------------ "My Profile" (worker) and "Business Profile" (employer)
-// Both are the same page shape; the API (/api/profile/) knows which one the logged-in person has.
+function IdVerification({ v, set, errors, file, onPick }) {
+  const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const verified = Boolean(v.is_verified);
+  const status = v.id_status;
+  return (
+    <div className="id-verify mb-3">
+      <div className="d-flex align-items-center gap-2 mb-2">
+        <i className={`bi ${verified ? "bi-patch-check-fill text-primary" : "bi-shield-check"} fs-5`} />
+        <strong>Verify your account</strong>
+      </div>
+      {verified && <div className="alert alert-success py-2 small mb-3">Your account is verified. Employers can see your verified badge.</div>}
+      {!verified && status === "pending" && <div className="alert alert-info py-2 small mb-3">We have your ID and the KaziFlex team is checking it. You will get a notification when it is done.</div>}
+      {!verified && status === "rejected" && <div className="alert alert-danger py-2 small mb-3">Your ID was not accepted. {v.id_note} Please upload a clear photo of the front of your ID.</div>}
+      {!verified && (status === "none" || !status) && <p className="small text-secondary mb-3">Verified workers get hired faster. Enter your National ID number and upload a clear photo of the front of your ID card.</p>}
+      <Row id="id_id_number" label="National ID number" errors={asList(errors.id_number)}>
+        <input type="text" name="id_number" inputMode="numeric" maxLength="9" id="id_id_number" disabled={verified} {...set("id_number")} />
+      </Row>
+      {!verified && (
+        <Row id="id_id_photo" label="Photo of the front of your National ID" help="Only the front is needed. Only the KaziFlex team can see this photo." errors={asList(errors.id_photo)}>
+          <input type="file" name="id_photo" accept="image/*" id="id_id_photo" onChange={(e) => onPick(e.target.files[0] || null)} />
+          {preview && <img className="id-preview mt-2" src={preview} alt="Your ID photo preview" />}
+          {!preview && v.has_id_photo && <div className="small text-secondary mt-1"><i className="bi bi-check-circle-fill text-success" /> A photo has already been sent. Choose a new one only if you want to replace it.</div>}
+        </Row>
+      )}
+    </div>
+  );
+}
+
 function ProfileForm({ employer }) {
   const { refresh } = useAuth();
   const { flash } = useFlash();
@@ -25,6 +51,7 @@ function ProfileForm({ employer }) {
   const { data: categories } = useApi("/categories/");
   const [v, setV] = useState(null);
   const [file, setFile] = useState(null);
+  const [idFile, setIdFile] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   useTitle(`${employer ? "Business Profile" : "My Profile"} - KaziFlex`);
@@ -41,10 +68,11 @@ function ProfileForm({ employer }) {
     fields.forEach((f) => form.append(f, v[f] ?? ""));
     if (!employer) { form.append("is_available", v.is_available ? "true" : "false"); v.skills.forEach((s) => form.append("skills", s)); }
     if (file) form.append(employer ? "logo" : "photo", file);
+    if (idFile) form.append("id_photo", idFile);
     try {
       await api("/profile/", { method: "PATCH", body: form });
       flash("success", employer ? "Your business profile has been saved." : "Your profile has been saved.");
-      setFile(null); await refresh(); await reload();
+      setFile(null); setIdFile(null); await refresh(); await reload();
     } catch (err) { setError(err); }
     setBusy(false);
   };
@@ -76,7 +104,7 @@ function ProfileForm({ employer }) {
             </ul>
           </div>
           <Row id="id_bio" label="Bio" help="A few words about your work experience" errors={asList(errors.bio)}><textarea name="bio" rows="3" id="id_bio" {...set("bio")} /></Row>
-          <Row id="id_id_number" label="National ID number" errors={asList(errors.id_number)}><input type="text" name="id_number" maxLength="20" id="id_id_number" {...set("id_number")} /></Row>
+          <IdVerification v={v} set={set} errors={errors} file={idFile} onPick={setIdFile} />
           <CheckRow id="id_is_available" name="is_available" label="Is available" help="Show me as available for work" checked={Boolean(v.is_available)} onChange={(e) => setV({ ...v, is_available: e.target.checked })} />
         </>
       )}

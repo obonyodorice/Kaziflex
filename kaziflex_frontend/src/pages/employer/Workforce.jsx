@@ -1,11 +1,11 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useApi, useTitle } from "../../hooks.js";
 import { dateFmt, floatformat, intcomma, pluralize } from "../../format.js";
-import { ErrorNote, Loading, StatCard, StatusFilter } from "../../components/common.jsx";
+import { ApplicationStatus, ErrorNote, JobStatusBadge, Loading, StatCard, StatusFilter, StatusPill } from "../../components/common.jsx";
+import { PaymentOutcome } from "../../components/MpesaCheckout.jsx";
 
 const kes = (n) => `KES ${intcomma(floatformat(n, 0))}`;
 
-// workforce/workforce.html: "My Workforce" and "Payments" are ONE page with two tabs (mode = "workforce" | "payments").
 export default function Workforce({ mode }) {
   const payments = mode === "payments";
   useTitle(`${payments ? "Payments" : "My Workforce"} - KaziFlex`);
@@ -16,7 +16,6 @@ export default function Workforce({ mode }) {
   if (error) return <ErrorNote error={error} />;
   const { results: rows, totals, statuses } = data;
 
-  // rows come sorted by job, so consecutive rows with the same job make one card (Django's {% regroup %})
   const groups = [];
   rows.forEach((row) => {
     const last = groups[groups.length - 1];
@@ -68,7 +67,7 @@ export default function Workforce({ mode }) {
                 <i className="bi bi-calendar-event" /> {dateFmt(job.job_date, "D, j M Y")} &middot; {kes(job.pay_amount)} {job.pay_basis_display} &middot; {job.workers_recruited} worker{pluralize(job.workers_recruited)} hired
               </div>
             </div>
-            <span className={`badge text-bg-${job.status_style}`}>{job.status_display}</span>
+            <JobStatusBadge job={job} />
           </div>
 
           <div className="table-responsive">
@@ -92,6 +91,8 @@ export default function Workforce({ mode }) {
                             <Link className="fw-semibold" to={`/accounts/worker/${a.worker.id}`}>{a.worker.name}</Link>{" "}
                             {a.worker.is_verified && <i className="bi bi-patch-check-fill text-primary" title="Verified" />}
                             <div className="small text-secondary"><i className="bi bi-telephone" /> {a.worker.phone}</div>
+                            <div className="mt-1"><ApplicationStatus a={a} /></div>
+                            {payments && m.balance > 0 && a.last_payment && <PaymentOutcome payment={a.last_payment} />}
                             {payments && a.payments && a.payments.length > 0 && (
                               <details className="small mt-1">
                                 <summary className="text-primary" style={{ cursor: "pointer" }}>Payment history ({a.payments.length})</summary>
@@ -110,8 +111,8 @@ export default function Workforce({ mode }) {
                           <td className="text-end">{kes(m.paid)}</td>
                           <td className={`text-end fw-bold ${m.balance > 0 ? "text-danger" : ""}`}>{kes(m.balance)}</td>
                           <td className="text-end">
-                            {m.balance > 0 ? <Link className="btn btn-primary btn-sm" to={`/employer/payments/${a.id}/new`}><i className="bi bi-cash me-1" /> Record payment</Link>
-                              : m.earned > 0 ? <span className="badge text-bg-success">Settled</span>
+                            {m.balance > 0 ? <Link className="btn btn-primary btn-sm" to={`/employer/payments/${a.id}/new`}><i className="bi bi-phone me-1" /> {a.pay_status === "pending" ? "Pay worker" : "View payment"}</Link>
+                              : m.earned > 0 ? <StatusPill kind="paid" label="Settled" />
                               : <span className="small text-secondary">No attendance yet</span>}
                           </td>
                         </>

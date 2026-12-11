@@ -1,5 +1,3 @@
-// The ONLY place that talks to Django.  Usage:  api("/jobs/", { params: { q: "cleaner" } })
-// The login token is kept in localStorage and sent as  Authorization: Token <key>.
 const BASE = "/api";
 const TOKEN_KEY = "kaziflex_token";
 
@@ -21,7 +19,7 @@ export async function api(path, { method = "GET", body, params } = {}) {
 
   let payload;
   if (body instanceof FormData) {
-    payload = body;                                   // the browser sets the multipart header itself
+    payload = body;
   } else if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     payload = JSON.stringify(body);
@@ -44,7 +42,7 @@ export async function api(path, { method = "GET", body, params } = {}) {
   }
   const data = response.status === 204 ? null : await response.json().catch(() => null);
 
-  if (response.status === 401 && token) {             // an old or deleted token: log out everywhere
+  if (response.status === 401 && token) {
     setToken(null);
     window.dispatchEvent(new Event("kaziflex-logout"));
   }
@@ -52,7 +50,6 @@ export async function api(path, { method = "GET", body, params } = {}) {
   return data;
 }
 
-// One readable sentence for an error: the "detail" message, or the first field message.
 export function errorText(error) {
   const data = error && error.data;
   if (data && typeof data === "object") {
@@ -63,8 +60,14 @@ export function errorText(error) {
   return (error && error.message) || "Something went wrong.";
 }
 
-// {field: ["message"]} for showing errors under each input (empty object when it is not a field error).
 export function fieldErrors(error) {
   const data = error && error.status === 400 && error.data;
   return data && typeof data === "object" && !data.detail ? data : {};
+}
+
+export async function apiBlobUrl(path) {
+  const token = getToken();
+  const response = await fetch(BASE + path, { headers: token ? { Authorization: `Token ${token}` } : {} });
+  if (!response.ok) throw new ApiError(response.status, null);
+  return URL.createObjectURL(await response.blob());
 }

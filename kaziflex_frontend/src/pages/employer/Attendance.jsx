@@ -5,16 +5,15 @@ import { useFlash } from "../../flash.jsx";
 import { useApi, useTitle } from "../../hooks.js";
 import { dateFmt, floatformat, intcomma } from "../../format.js";
 import { today } from "../../format.js";
-import { ErrorNote, Loading } from "../../components/common.jsx";
+import { ApplicationStatus, ErrorNote, JobStatusBadge, Loading } from "../../components/common.jsx";
 
-// One worker's row: date (and hours for hourly jobs) + the Present / Absent buttons.
 function MarkRow({ a, job, onSaved }) {
   const { flash } = useFlash();
   const [date, setDate] = useState(today());
   const [hours, setHours] = useState("");
   const hourly = job.pay_basis === "hourly";
+  const marked = a.attendance?.find((r) => r.date === date);
 
-  // "Present" sends present=true, "Absent" sends present=false (same as the two old submit buttons)
   const save = async (present) => {
     try {
       await api(`/employer/applications/${a.id}/attendance/`, { method: "POST", body: { date, present, hours: hours === "" ? null : hours } });
@@ -34,6 +33,7 @@ function MarkRow({ a, job, onSaved }) {
           <div>
             <Link className="fw-semibold" to={`/accounts/worker/${a.worker.id}`}>{a.worker.name}</Link>
             <div className="small text-secondary"><i className="bi bi-telephone" /> {a.worker.phone}</div>
+            <div className="mt-1"><ApplicationStatus a={a} /></div>
           </div>
         </div>
 
@@ -51,8 +51,8 @@ function MarkRow({ a, job, onSaved }) {
                 </div>
               )}
               <div className="col d-flex gap-2">
-                <button type="button" className="btn btn-success flex-fill" onClick={() => save(true)}><i className="bi bi-check-lg me-1" /> Present</button>
-                <button type="button" className="btn btn-outline-danger flex-fill" onClick={() => save(false)}><i className="bi bi-x-lg me-1" /> Absent</button>
+                <button type="button" className={`btn flex-fill ${marked?.present === true ? "btn-success" : "btn-outline-success"}`} onClick={() => save(true)}><i className="bi bi-check-lg me-1" /> {marked?.present === true ? "Marked present" : "Present"}</button>
+                <button type="button" className={`btn flex-fill ${marked?.present === false ? "btn-danger" : "btn-outline-danger"}`} onClick={() => save(false)}><i className="bi bi-x-lg me-1" /> {marked?.present === false ? "Marked absent" : "Absent"}</button>
               </div>
             </div>
           </form>
@@ -63,8 +63,8 @@ function MarkRow({ a, job, onSaved }) {
         <div className="mt-3 d-flex flex-wrap gap-1 align-items-center">
           <small className="text-secondary me-1">Recent:</small>
           {a.attendance.map((r) => (
-            <span key={r.id} className={`badge text-bg-${r.present ? "success" : "secondary"}`}>
-              {dateFmt(r.date, "j M")} {r.present ? <><i className="bi bi-check" />{r.hours ? ` ${r.hours}h` : ""}</> : <i className="bi bi-x" />}
+            <span key={r.id} className={`pill ${r.present ? "pill-new" : "pill-danger"}`}>
+              {dateFmt(r.date, "j M")} &middot; {r.present ? <><i className="bi bi-check-circle-fill" /> Present{r.hours ? ` ${r.hours}h` : ""}</> : <><i className="bi bi-x-circle-fill" /> Absent</>}
             </span>
           ))}
         </div>
@@ -73,7 +73,6 @@ function MarkRow({ a, job, onSaved }) {
   );
 }
 
-// workforce/attendance.html: pick a job, then press Present or Absent for each hired worker.
 export default function Attendance() {
   useTitle("Attendance - KaziFlex");
   const [params] = useSearchParams();
@@ -117,7 +116,8 @@ export default function Attendance() {
               <div className="d-flex flex-wrap align-items-center gap-3 mb-3">
                 <img className="thumb" src={job.image_url} alt="" />
                 <div>
-                  <h2 className="h5 fw-bold mb-0">{job.title}</h2>
+                  <h2 className="h5 fw-bold mb-1">{job.title}</h2>
+                  <div className="mb-1"><JobStatusBadge job={job} /></div>
                   <span className="small text-secondary"><i className="bi bi-calendar-event" /> From {dateFmt(job.job_date, "j M Y")} &middot; KES {intcomma(floatformat(job.pay_amount, 0))} {job.pay_basis_display}</span>
                 </div>
               </div>

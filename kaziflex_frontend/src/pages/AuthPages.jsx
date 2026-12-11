@@ -6,7 +6,6 @@ import { useFlash } from "../flash.jsx";
 import { useTitle } from "../hooks.js";
 import { FooterLink, FormPage, Row, asList } from "../components/forms.jsx";
 
-// ------------------------------------------------------------------ login
 export function Login() {
   useTitle("Welcome back - KaziFlex");
   const { user, signIn } = useAuth();
@@ -42,7 +41,6 @@ export function Login() {
   );
 }
 
-// ------------------------------------------------------------------ register (worker or employer)
 export function Register() {
   const { role } = useParams();
   const { user, signIn } = useAuth();

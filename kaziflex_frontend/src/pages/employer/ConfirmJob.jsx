@@ -5,8 +5,8 @@ import { useFlash } from "../../flash.jsx";
 import { useApi, useTitle } from "../../hooks.js";
 import { dateFmt, floatformat, intcomma, truncatechars } from "../../format.js";
 import { ErrorNote, Loading } from "../../components/common.jsx";
+import MpesaCheckout, { isMpesaPending } from "../../components/MpesaCheckout.jsx";
 
-// jobs/employer/confirm_job.html: step 2 of posting a job. The fee is shown BEFORE the job goes live.
 export default function ConfirmJob() {
   useTitle("Confirm and publish - KaziFlex");
   const { id } = useParams();
@@ -18,6 +18,13 @@ export default function ConfirmJob() {
 
   if (jobError || quoteError) return <ErrorNote error={quoteError && quoteError.status === 404 ? new Error("This job is already published.") : jobError || quoteError} />;
   if (!job || !quote) return <Loading />;
+  const draft = job.status === "draft";
+  const canPay = quote.amount > 0 && quote.fee_status !== "paid" && (draft || quote.fee_status === "due");
+  const paymentConfirmed = (payment) => {
+    const receipt = payment.receipt ? ` M-Pesa receipt ${payment.receipt}.` : "";
+    flash("success", draft ? `Payment confirmed. '${job.title}' is now live.${receipt}` : `Posting fee paid.${receipt}`);
+    navigate("/employer/jobs");
+  };
 
   const publish = async (e) => {
     e.preventDefault(); setBusy(true);
@@ -31,8 +38,8 @@ export default function ConfirmJob() {
   return (
     <>
       <div className="page-head mb-4">
-        <h1>Confirm and publish</h1>
-        <p className="text-secondary mb-0">Check your job and the posting fee. The job only goes live when you confirm.</p>
+        <h1>{draft ? "Confirm and publish" : "Posting fee"}</h1>
+        <p className="text-secondary mb-0">{draft && canPay ? "Your job will go live as soon as M-Pesa confirms the posting fee." : "Review the job and its posting fee."}</p>
       </div>
 
       <div className="row g-4">
@@ -54,7 +61,7 @@ export default function ConfirmJob() {
               <div className="fact"><small>Worker pay</small><strong>KES {intcomma(floatformat(job.pay_amount, 0))}</strong> {job.pay_basis_display}</div>
             </div>
             <p className="mt-3 mb-0 text-secondary">{truncatechars(job.description, 220)}</p>
-            <Link to={`/employer/jobs/${job.id}/edit`} className="btn btn-outline-primary btn-sm mt-3"><i className="bi bi-pencil me-1" /> Edit this job</Link>
+            {draft && !isMpesaPending(quote.payment) && <Link to={`/employer/jobs/${job.id}/edit`} className="btn btn-outline-primary btn-sm mt-3"><i className="bi bi-pencil me-1" /> Edit this job</Link>}
           </div>
         </div>
 
@@ -65,15 +72,17 @@ export default function ConfirmJob() {
             <p className="text-secondary">{quote.explanation}</p>
 
             {quote.reason === "standard" && quote.tier && <p className="small text-secondary">Fee band: {quote.tier}.</p>}
-            {quote.reason === "standard" && quote.amount > 0 && (
-              <div className="alert alert-light border small">This fee will be recorded on your account as <strong>due</strong>. Online payment (M-Pesa) is coming soon.</div>
-            )}
             <p className="small text-secondary"><i className="bi bi-info-circle" /> The fee is separate from the workers' wages. You pay your workers directly.</p>
 
-            <form onSubmit={publish}>
-              <button type="submit" className="btn btn-primary btn-lg w-100" disabled={busy}><i className="bi bi-rocket-takeoff me-1" /> Confirm and publish job</button>
-            </form>
-            <Link to="/employer/jobs" className="btn btn-link w-100 mt-1">Save as draft for now</Link>
+            {canPay && <MpesaCheckout key={job.id} path={`/employer/jobs/${job.id}/payment/`}
+              initialPayment={quote.payment} onPaid={paymentConfirmed} />}
+            {draft && quote.amount === 0 && (
+              <form onSubmit={publish}>
+                <button type="submit" className="btn btn-primary btn-lg w-100" disabled={busy}><i className="bi bi-rocket-takeoff me-1" /> Confirm and publish job</button>
+              </form>
+            )}
+            {quote.fee_status === "paid" && quote.payment?.receipt && <p className="small mb-0">M-Pesa receipt <strong>{quote.payment.receipt}</strong></p>}
+            <Link to="/employer/jobs" className="btn btn-link w-100 mt-1">Back to my jobs</Link>
           </div>
         </div>
       </div>

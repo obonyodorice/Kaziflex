@@ -3,7 +3,6 @@ import { lines } from "../format.js";
 import { useFlash } from "../flash.jsx";
 import { useAuth } from "../auth.jsx";
 
-// ---- logo (includes/logo.html)
 export function Logo() {
   return (
     <svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true">
@@ -14,7 +13,6 @@ export function Logo() {
   );
 }
 
-// ---- messages (includes/messages.html)
 export function Messages() {
   const { messages, dismiss } = useFlash();
   const { user } = useAuth();
@@ -31,12 +29,10 @@ export function Messages() {
   );
 }
 
-// ---- {{ text|linebreaksbr }}
 export function Br({ text }) {
   return lines(text).map((line, i, all) => (i < all.length - 1 ? <span key={i}>{line}<br /></span> : <span key={i}>{line}</span>));
 }
 
-// ---- shown while a page waits for its data (the Django pages were rendered before they arrived)
 export function Loading() {
   return <div className="text-center text-muted py-5"><div className="spinner-border" role="status"><span className="visually-hidden">Loading...</span></div></div>;
 }
@@ -46,7 +42,6 @@ export function ErrorNote({ error }) {
   return <div className="alert alert-danger" role="alert">{error.message || String(error)}</div>;
 }
 
-// ---- includes/stat_card.html
 export function StatCard({ icon, label, value, tone = "primary", noteValue, note }) {
   return (
     <div className="stat-card">
@@ -60,7 +55,6 @@ export function StatCard({ icon, label, value, tone = "primary", noteValue, note
   );
 }
 
-// ---- includes/status_filter.html     statuses = [{value, label}]
 export function StatusFilter({ statuses, status }) {
   return (
     <div className="chip-row mb-3">
@@ -72,7 +66,6 @@ export function StatusFilter({ statuses, status }) {
   );
 }
 
-// ---- includes/pagination.html      data = {count, next, previous}  (what the API sends)
 export function Pagination({ data, pageSize }) {
   const [params] = useSearchParams();
   if (!data) return null;
@@ -91,7 +84,37 @@ export function Pagination({ data, pageSize }) {
   );
 }
 
-// ---- the user's avatar / initial (used by the sidebar and top bar)
-export function Initial({ children }) {
-  return <>{(children || "").slice(0, 1).toUpperCase()}</>;
+const PILLS = {
+  present: ["pill-new", "bi-check-circle-fill", "Present"],
+  absent: ["pill-danger", "bi-x-circle-fill", "Absent"],
+  not_marked: ["pill-grey", "bi-dash-circle", "Not marked"],
+  paid: ["pill-paid", "bi-cash-coin", "Paid"],
+  pending: ["pill-warn", "bi-hourglass-split", "Pending payment"],
+  processing: ["pill-info", "bi-send-fill", "Payment sending"],
+  failed: ["pill-danger", "bi-exclamation-triangle-fill", "Payment failed"],
+};
+
+export function StatusPill({ kind, label }) {
+  const pill = PILLS[kind];
+  if (!pill) return null;
+  return <span className={`pill ${pill[0]}`}><i className={`bi ${pill[1]} me-1`} />{label || pill[2]}</span>;
+}
+
+// Latest attendance and payment state of an accepted worker, the same on every screen.
+export function ApplicationStatus({ a }) {
+  return <span className="d-inline-flex flex-wrap gap-1"><StatusPill kind={a.attendance_status} /><StatusPill kind={a.pay_status} /></span>;
+}
+
+// A job's status. Completed jobs also say whether their wages are paid.
+export function JobStatusBadge({ job }) {
+  if (job.status !== "completed") return <span className={`badge text-bg-${job.status_style}`}>{job.status_display}</span>;
+  const s = job.payment_summary;
+  return (
+    <span className="d-inline-flex flex-wrap gap-1 align-items-center">
+      <span className="badge text-bg-dark"><i className="bi bi-check2-circle me-1" />Completed</span>
+      {s && (s.eligible === 0 ? <span className="pill pill-grey">No wages due</span>
+        : s.all_paid ? <StatusPill kind="paid" label="All paid" />
+        : <StatusPill kind="pending" label={`${s.paid} of ${s.eligible} paid`} />)}
+    </span>
+  );
 }

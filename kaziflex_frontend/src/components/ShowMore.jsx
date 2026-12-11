@@ -1,9 +1,5 @@
 import { Children, useState } from "react";
 
-// Shows the first `limit` items and hides the rest behind a "Show N more" button, so a page does not keep growing
-// every time a notification, job or category is added.
-//   <ShowMore limit={3} noun="notifications">{items.map(...)}</ShowMore>
-// Use  row  when the items are grid columns inside a Bootstrap .row (the button then gets its own full-width column).
 export default function ShowMore({ limit = 3, noun = "", row = false, children }) {
   const items = Children.toArray(children);
   const [open, setOpen] = useState(false);

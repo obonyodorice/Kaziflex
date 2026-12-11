@@ -5,8 +5,6 @@ import { useApi, useTitle } from "../../hooks.js";
 import { dateFmt, floatformat, naturaltime, pluralize } from "../../format.js";
 import { ErrorNote, Loading, StatusFilter } from "../../components/common.jsx";
 
-// jobs/employer/applicants.html: applicants for ONE job. Shortlist, accept or reject.
-// The rule "never accept more workers than the job needs" is enforced by the server (jobs/services.py).
 export default function Applicants() {
   const { id } = useParams();
   const [params] = useSearchParams();

@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-// A small floating "Share KaziFlex" button. Click it and a little panel opens with WhatsApp, Facebook, X, Telegram,
-// SMS, e-mail, copy link and the phone's own share sheet. (It replaces the big "Know someone who needs work or
-// workers?" section, so pages stay short.)
 export default function ShareFab() {
   const link = window.location.origin + "/";
   const short = "Find casual jobs or hire reliable workers in Kenya with KaziFlex";
@@ -12,7 +9,6 @@ export default function ShareFab() {
   const [copyLabel, setCopyLabel] = useState("Copy link");
   const box = useRef(null);
 
-  // close when you click elsewhere or press Escape
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };

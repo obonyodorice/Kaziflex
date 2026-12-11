@@ -5,7 +5,6 @@ import { Br, ErrorNote, Loading } from "../components/common.jsx";
 
 const Stars = ({ score }) => [1, 2, 3, 4, 5].map((i) => <i key={i} className={`bi ${i <= score ? "bi-star-fill" : "bi-star"}`} />);
 
-// accounts/worker_detail.html: an employer looking at a worker's profile and reviews.
 export default function WorkerDetail() {
   const { id } = useParams();
   const { data, error, loading } = useApi(`/workers/${id}/`);

@@ -47,7 +47,6 @@ function ComplaintCard({ c, statuses, onDone }) {
   );
 }
 
-// core/admin/complaints.html: complaints and disputes sent in by workers and employers.
 export default function AdminComplaints() {
   useTitle("Complaints - KaziFlex Admin");
   const [params] = useSearchParams();

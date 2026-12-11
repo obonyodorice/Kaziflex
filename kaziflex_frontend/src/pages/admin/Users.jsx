@@ -1,11 +1,58 @@
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api, errorText } from "../../api.js";
+import { api, apiBlobUrl, errorText } from "../../api.js";
 import { useFlash } from "../../flash.jsx";
 import { useApi, useTitle } from "../../hooks.js";
 import { dateFmt } from "../../format.js";
 import { ErrorNote, Loading } from "../../components/common.jsx";
 
-// core/admin/users.html: all workers and employers, with verification and suspension.
+function IdReview({ user, onClose, onDone }) {
+  const { flash } = useFlash();
+  const [src, setSrc] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let url = null;
+    apiBlobUrl(`/admin/users/${user.id}/id-photo/`).then((u) => { url = u; setSrc(u); }).catch(() => setFailed(true));
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [user.id]);
+
+  const decide = async (action) => {
+    setBusy(true);
+    try {
+      await api(`/admin/users/${user.id}/action/`, { method: "POST", body: { action, note } });
+      flash("success", action === "verify" ? `${user.name} is now verified.` : `${user.name}'s ID was rejected.`);
+      onDone();
+    } catch (err) { flash("danger", errorText(err)); setBusy(false); }
+  };
+
+  return (
+    <div className="modal d-block" style={{ background: "rgba(11,31,75,.55)" }} role="dialog" aria-modal="true" onClick={onClose}>
+      <div className="modal-dialog modal-dialog-centered modal-lg" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-content border-0 shadow">
+          <div className="modal-header">
+            <h2 className="modal-title h5">ID check: {user.name}</h2>
+            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
+          </div>
+          <div className="modal-body">
+            <p className="mb-2"><strong>ID number typed by the worker:</strong> {user.id_number || "none"}</p>
+            <p className="small text-secondary">Check that the number on the card matches, the name is the same as the account name, and the photo is clear.</p>
+            {failed ? <div className="alert alert-warning">The ID photo could not be loaded.</div>
+              : src ? <img className="id-review-img" src={src} alt={`ID of ${user.name}`} /> : <p className="text-secondary">Loading the photo...</p>}
+            <label className="form-label mt-3" htmlFor="id_note">Reason (only if you reject)</label>
+            <input id="id_note" className="form-control" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="For example: the photo is blurry" />
+          </div>
+          <div className="modal-footer">
+            <button type="button" className="btn btn-outline-danger" disabled={busy || failed} onClick={() => decide("reject_id")}>Reject ID</button>
+            <button type="button" className="btn btn-primary" disabled={busy || failed} onClick={() => decide("verify")}><i className="bi bi-patch-check me-1" /> Approve and verify</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminUsers() {
   useTitle("Users - KaziFlex Admin");
   const [params] = useSearchParams();
@@ -13,6 +60,7 @@ export default function AdminUsers() {
   const { flash } = useFlash();
   const q = params.get("q") || "", role = params.get("role") || "", verified = params.get("verified") || "";
   const { data, error, loading, reload } = useApi("/admin/users/", { q, role, verified });
+  const [reviewing, setReviewing] = useState(null);
 
   const filter = (e) => {
     e.preventDefault();
@@ -69,14 +117,21 @@ export default function AdminUsers() {
                       </td>
                       <td><span className="badge text-bg-light border">{u.role_display}</span></td>
                       <td>
-                        {u.is_verified ? <span className="badge text-bg-primary"><i className="bi bi-patch-check-fill" /> Verified</span> : <span className="badge text-bg-secondary">Not verified</span>}{" "}
+                        {u.is_verified ? <span className="badge text-bg-primary"><i className="bi bi-patch-check-fill" /> Verified</span>
+                          : u.id_status === "pending" ? <span className="badge text-bg-warning">ID waiting for review</span>
+                          : u.id_status === "rejected" ? <span className="badge text-bg-danger">ID rejected</span>
+                          : <span className="badge text-bg-secondary">Not verified</span>}{" "}
                         {!u.is_active && <span className="badge text-bg-danger">Suspended</span>}
                       </td>
                       <td className="text-nowrap small">{dateFmt(u.date_joined, "j M Y")}</td>
                       <td className="text-end text-nowrap">
-                        {u.is_verified
-                          ? <button className="btn btn-outline-secondary btn-sm" onClick={() => act(u, "unverify")}>Remove verification</button>
-                          : <button className="btn btn-primary btn-sm" onClick={() => act(u, "verify")}><i className="bi bi-patch-check me-1" /> Verify</button>}{" "}
+                        {u.role === "worker" && !u.is_verified && (
+                          u.has_id_photo
+                            ? <button className="btn btn-primary btn-sm" onClick={() => setReviewing(u)}><i className="bi bi-person-vcard me-1" /> Review ID</button>
+                            : <span className="small text-secondary me-2">No ID sent</span>
+                        )}
+                        {u.role === "employer" && !u.is_verified && <button className="btn btn-primary btn-sm" onClick={() => act(u, "verify")}><i className="bi bi-patch-check me-1" /> Verify</button>}
+                        {u.is_verified && <button className="btn btn-outline-secondary btn-sm" onClick={() => act(u, "unverify")}>Remove verification</button>}{" "}
                         {u.is_active
                           ? <button className="btn btn-outline-danger btn-sm" onClick={() => act(u, "suspend")}>Suspend</button>
                           : <button className="btn btn-success btn-sm" onClick={() => act(u, "reactivate")}>Reactivate</button>}
@@ -87,6 +142,7 @@ export default function AdminUsers() {
               </table>
             </div>
           </div>
+          {reviewing && <IdReview user={reviewing} onClose={() => setReviewing(null)} onDone={() => { setReviewing(null); reload(); }} />}
           <p className="small text-secondary mt-2">Showing up to 100 of the newest users. Use the search to find someone older.</p>
         </>
       )}

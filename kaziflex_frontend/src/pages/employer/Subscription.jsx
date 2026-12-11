@@ -1,25 +1,45 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorText } from "../../api.js";
 import { useFlash } from "../../flash.jsx";
 import { useApi, useTitle } from "../../hooks.js";
 import { dateFmt, floatformat, intcomma, pluralize } from "../../format.js";
 import { ErrorNote, Loading } from "../../components/common.jsx";
+import MpesaCheckout from "../../components/MpesaCheckout.jsx";
 
 const kes = (n) => intcomma(floatformat(n, 0));
 
-// billing/plans.html: "Subscription Plans". Choosing a plan sends a request; an administrator activates it once paid.
 export default function Subscription() {
   useTitle("Subscription Plans - KaziFlex");
   const { flash } = useFlash();
   const { data, error, loading, reload } = useApi("/employer/subscription/");
+  const [choosing, setChoosing] = useState(false);
+  const checkout = useRef(null);
+  const pendingId = data?.pending?.id;
+  useEffect(() => {
+    if (pendingId) checkout.current?.scrollIntoView({ block: "start" });
+  }, [pendingId]);
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") reload();
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => document.removeEventListener("visibilitychange", refreshWhenVisible);
+  }, [reload]);
   if (loading && !data) return <Loading />;
   if (error) return <ErrorNote error={error} />;
-  const { plans, current, pending, posting_fees: fees } = data;
+  const { plans, current, current_payment: currentPayment, pending, pending_payment: pendingPayment, posting_fees: fees } = data;
 
   const choose = async (e, plan) => {
     e.preventDefault();
-    try { await api(`/employer/subscription/${plan.id}/subscribe/`, { method: "POST" }); flash("success", `${plan.name} requested. We will activate it as soon as your payment is confirmed.`); }
+    setChoosing(true);
+    try { await api(`/employer/subscription/${plan.id}/subscribe/`, { method: "POST" }); }
     catch (err) { flash("danger", errorText(err)); }
+    finally { await reload(); setChoosing(false); }
+  };
+  const paymentConfirmed = (payment) => {
+    const receipt = payment.receipt ? ` M-Pesa receipt ${payment.receipt}.` : "";
+    flash("success", `${pending.plan.name} is now active.${receipt}`);
     reload();
   };
   const jobsText = (p) => (p.included_jobs ? `Up to ${p.included_jobs} job posting${pluralize(p.included_jobs)} a month` : "Unlimited job postings");
@@ -34,7 +54,6 @@ export default function Subscription() {
         <Link to="/employer/jobs/new" className="btn btn-accent">Post a Job <i className="bi bi-arrow-right ms-1" /></Link>
       </div>
 
-      {/* ============ current subscription ============ */}
       {current && (
         <div className="dash-card dash-card-auto mb-4">
           <div className="current-plan">
@@ -43,8 +62,9 @@ export default function Subscription() {
               <p className="mb-0 mt-2"><span className="plan-name">{current.plan.name}</span><span className="pill pill-new ms-2">Active</span></p>
               <small className="text-secondary">
                 {current.started_on && <>Started {dateFmt(current.started_on, "j M Y")} &middot; </>}
-                Renews or expires on {dateFmt(current.expires_on, "j M Y")}
+                Expires on {dateFmt(current.expires_on, "j M Y")}
               </small>
+              {currentPayment?.receipt && <p className="small mb-0 mt-2">M-Pesa receipt <strong>{currentPayment.receipt}</strong></p>}
             </div>
             <div className="plan-side">
               <div className="plan-price">KES {kes(current.plan.monthly_price)}<small> / month</small></div>
@@ -54,18 +74,17 @@ export default function Subscription() {
         </div>
       )}
 
-      {/* ============ pending request ============ */}
       {pending && (
-        <div className="alert alert-warning d-flex align-items-start gap-2 mb-4">
-          <i className="bi bi-hourglass-split fs-5" />
-          <div>
-            <strong>{pending.plan.name} is waiting for payment.</strong>
-            <div className="small">Amount to pay: KES {kes(pending.amount)}. We will activate your plan as soon as your payment is confirmed.</div>
+        <div className="dash-card dash-card-auto mb-4" ref={checkout}>
+          <h2>{pending.plan.name} checkout</h2>
+          <p>Pay <strong>KES {kes(pending.amount)}</strong> to activate your subscription.</p>
+          <div className="col-md-6 col-lg-5">
+            <MpesaCheckout key={pending.id} path={`/employer/subscriptions/${pending.id}/payment/`}
+              initialPayment={pendingPayment} onPaid={paymentConfirmed} />
           </div>
         </div>
       )}
 
-      {/* ============ plans ============ */}
       <div className="row g-4 mb-4">
         {plans.length === 0 ? (
           <div className="col-12"><div className="panel text-center">
@@ -75,6 +94,7 @@ export default function Subscription() {
           </div></div>
         ) : plans.map((plan, i) => {
           const isCurrent = current && current.plan.id === plan.id;
+          const isPending = pending && pending.plan.id === plan.id;
           return (
             <div className="col-md-6 col-xl-4" key={plan.id}>
               <div className={`price-card plan-card${i === plans.length - 1 && plans.length > 1 ? " dark" : ""}${isCurrent ? " is-current" : ""}`}>
@@ -87,8 +107,8 @@ export default function Subscription() {
                 <ul>{plan.feature_list.map((f) => <li key={f}><i className="bi bi-check-circle-fill" />{f}</li>)}</ul>
                 <div className="plan-actions">
                   {isCurrent ? <button type="button" className="btn btn-success" disabled><i className="bi bi-check2 me-1" /> Current plan</button>
-                    : pending ? <button type="button" className="btn btn-outline-primary" disabled>Request already pending</button>
-                    : <form onSubmit={(e) => choose(e, plan)}><button type="submit" className="btn btn-primary">Choose {plan.name}</button></form>}
+                    : isPending ? <button type="button" className="btn btn-outline-primary" onClick={() => checkout.current?.scrollIntoView({ block: "start" })}>Continue checkout</button>
+                    : <form onSubmit={(e) => choose(e, plan)}><button type="submit" className="btn btn-primary" disabled={choosing}>Choose {plan.name}</button></form>}
                 </div>
               </div>
             </div>
@@ -96,7 +116,6 @@ export default function Subscription() {
         })}
       </div>
 
-      {/* ============ posting fee history ============ */}
       <div className="dash-card dash-card-auto">
         <div className="d-flex justify-content-between align-items-center mb-2"><h2><i className="bi bi-receipt" /> Recent posting fees</h2></div>
         {fees.length > 0 ? (
@@ -110,7 +129,10 @@ export default function Subscription() {
                     <td>{fee.workers_required}</td>
                     <td className="small text-secondary">{fee.reason_display}</td>
                     <td className="text-end fw-semibold">KES {kes(fee.amount)}</td>
-                    <td><span className={`pill ${fee.status === "paid" ? "pill-new" : fee.status === "due" ? "pill-warn" : "pill-grey"}`}>{fee.status_display}</span></td>
+                    <td><span className={`pill ${fee.status === "paid" ? "pill-new" : fee.status === "due" ? "pill-warn" : "pill-grey"}`}>{fee.status_display}</span>
+                      {fee.status === "due" && <Link className="small d-block mt-1" to={`/employer/jobs/${fee.job}/confirm`}>Pay with M-Pesa</Link>}
+                      {fee.status === "paid" && <Link className="small d-block mt-1" to={`/employer/jobs/${fee.job}/confirm`}>View payment</Link>}
+                    </td>
                     <td className="small text-secondary">{dateFmt(fee.created_at, "j M Y")}</td>
                   </tr>
                 ))}

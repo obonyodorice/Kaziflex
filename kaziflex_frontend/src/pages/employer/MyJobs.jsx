@@ -3,9 +3,8 @@ import { api, errorText } from "../../api.js";
 import { useFlash } from "../../flash.jsx";
 import { useApi, useTitle } from "../../hooks.js";
 import { dateFmt } from "../../format.js";
-import { ErrorNote, Loading, StatusFilter } from "../../components/common.jsx";
+import { ErrorNote, JobStatusBadge, Loading, StatusFilter } from "../../components/common.jsx";
 
-// jobs/employer/my_jobs.html: "My Jobs & Applicants" (a table with a More menu for each job).
 export default function EmployerJobs() {
   useTitle("My Jobs and Applicants - KaziFlex");
   const [params] = useSearchParams();
@@ -51,7 +50,7 @@ export default function EmployerJobs() {
                   <i className="bi bi-briefcase fs-1 d-block" />No jobs here yet. <Link to="/employer/jobs/new">Post your first job</Link>.</td></tr>
               )}
               {jobs.map((job) => (
-                <tr key={job.id}>
+                <tr key={job.id} className={job.status === "completed" ? "job-done" : ""}>
                   <td>
                     <div className="d-flex align-items-center gap-2">
                       <img className="thumb" src={job.image_url} alt="" />
@@ -60,7 +59,7 @@ export default function EmployerJobs() {
                     </div>
                   </td>
                   <td className="text-nowrap">{dateFmt(job.job_date, "j M Y")}</td>
-                  <td><span className={`badge text-bg-${job.status_style}`}>{job.status_display}</span>
+                  <td><JobStatusBadge job={job} />
                     {job.moderation !== "approved" && <div><span className="badge text-bg-danger mt-1">{job.moderation_display}</span></div>}</td>
                   <td>
                     <div className="small">{job.workers_recruited} of {job.workers_required} hired</div>

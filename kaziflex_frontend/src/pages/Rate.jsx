@@ -7,7 +7,6 @@ import { useApi, useTitle } from "../hooks.js";
 import { Loading } from "../components/common.jsx";
 import { FormPage, Row, asList } from "../components/forms.jsx";
 
-// After a job is completed: the employer rates the worker, and the worker rates the employer.
 export default function Rate() {
   const { id } = useParams();
   const { user } = useAuth();
@@ -22,10 +21,9 @@ export default function Rate() {
   const [busy, setBusy] = useState(false);
   useTitle(data ? `Rate ${data.rated_name} - KaziFlex` : "KaziFlex");
 
-  // "You can rate once the job is completed." / "You have already rated this job."  -> message, then back to the list
   useEffect(() => {
     if (loadError) { flash("danger", errorText(loadError)); navigate(back, { replace: true }); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [loadError]);
   if (!data) return <Loading />;
   const errors = fieldErrors(error);

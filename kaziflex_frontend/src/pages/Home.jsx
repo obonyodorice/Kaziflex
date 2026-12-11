@@ -7,7 +7,6 @@ import ShareFab from "../components/ShareFab.jsx";
 import ShowMore from "../components/ShowMore.jsx";
 import { ErrorNote, Loading } from "../components/common.jsx";
 
-// One Bootstrap accordion (same markup as before). items = [{ title, body, icon | step }]
 function Accordion({ id, prefix, items, accent }) {
   return (
     <div className="accordion kf-accordion" id={id}>
@@ -55,7 +54,6 @@ export default function Home() {
   const { data, error, loading } = useApi("/home/");
   const { hash } = useLocation();
 
-  // the navbar links to /#how-it-works and /#pricing: scroll there once the sections exist
   useEffect(() => {
     if (!data || !hash) return;
     const el = document.getElementById(hash.slice(1));
@@ -68,7 +66,7 @@ export default function Home() {
 
   return (
     <>
-      {/* ============ HERO ============ */}
+
       <section className="hero hero-cover">
         <div className="hero-top">
           <img className="hero-bg" src="/img/hero.jpg" alt="" aria-hidden="true" fetchPriority="high" decoding="async" />
@@ -100,10 +98,8 @@ export default function Home() {
         </div>
       </section>
 
-      {/* everything below the hero shares one soft gradient (see overrides.css), so the sections blend together */}
       <div className="home-flow">
 
-      {/* ============ CATEGORIES ============ */}
       <section className="section">
         <div className="container">
           <div className="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
@@ -130,7 +126,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ============ HOW IT WORKS + WHY KAZIFLEX ============ */}
       <section className="section band-blue" id="how-it-works">
         <div className="container">
           <div className="text-center mb-4">
@@ -170,7 +165,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ============ FEATURED JOBS ============ */}
       <section className="section">
         <div className="container">
           <div className="d-flex flex-wrap justify-content-between align-items-end mb-4 gap-2">
@@ -195,7 +189,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ============ PRICING ============ */}
       <section className="section band-blue" id="pricing">
         <div className="container">
           <div className="text-center mb-5">
@@ -243,7 +236,6 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ============ TESTIMONIALS (only shown when real ones have been added in the admin) ============ */}
       {testimonials.length > 0 && (
         <section className="section">
           <div className="container">
@@ -269,7 +261,6 @@ export default function Home() {
         </section>
       )}
 
-      {/* ============ FINAL CALL TO ACTION ============ */}
       <section className="section band-blue mt-5">
         <div className="container">
           <div className="cta-band text-center">
@@ -283,9 +274,8 @@ export default function Home() {
         </div>
       </section>
 
-      </div>{/* /home-flow */}
+      </div>
 
-      {/* the small "Share KaziFlex" button (bottom right) */}
       <ShareFab />
     </>
   );

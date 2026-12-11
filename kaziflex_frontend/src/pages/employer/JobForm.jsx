@@ -10,8 +10,6 @@ const EMPTY = { title: "", category: "", description: "", location: "", workers_
   working_hours: "", job_date: "", application_deadline: "", requirements: "" };
 const FIELDS = Object.keys(EMPTY);
 
-// "Post a Job" (new) and "Edit: <title>" (when the address has an id). Both use the generic form page.
-// A new job is saved as a DRAFT; the next step shows the posting fee (ConfirmJob).
 export default function JobForm() {
   const { id } = useParams();
   const navigate = useNavigate();

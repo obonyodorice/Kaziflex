@@ -5,7 +5,6 @@ import { pluralize } from "../format.js";
 import JobCard from "../components/JobCard.jsx";
 import { ErrorNote, Loading, Pagination } from "../components/common.jsx";
 
-// jobs/job_list.html: "Find Your Next Gig Today". The filters live in the address (?q=&location=&category=...), like the Django page.
 export default function JobList() {
   useTitle("Find Your Next Gig Today - KaziFlex");
   const { user } = useAuth();

@@ -7,7 +7,6 @@ import { Loading, Logo, Messages } from "./common.jsx";
 
 const year = () => new Date().getFullYear();
 
-// ------------------------------------------------------------------ includes/navbar.html
 function Navbar() {
   const { user } = useAuth();
   const { pathname } = useLocation();
@@ -49,7 +48,6 @@ function Navbar() {
   );
 }
 
-// ------------------------------------------------------------------ includes/footer.html
 function Footer() {
   return (
     <footer className="kf-footer">
@@ -91,7 +89,6 @@ function Footer() {
   );
 }
 
-// ------------------------------------------------------------------ base.html (public pages)
 export function PublicLayout() {
   useEffect(() => { document.body.className = ""; }, []);
   return (
@@ -105,8 +102,6 @@ export function PublicLayout() {
   );
 }
 
-// ------------------------------------------------------------------ includes/sidebar.html
-// `starts` = the page addresses that make a link "active" (the template compared Django view names).
 function SideLink({ to, icon, children, starts, badge }) {
   const { pathname } = useLocation();
   const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
@@ -202,7 +197,6 @@ function Sidebar() {
   );
 }
 
-// ------------------------------------------------------------------ includes/portal_topbar.html
 function Topbar() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
@@ -268,19 +262,17 @@ function Topbar() {
   );
 }
 
-// ------------------------------------------------------------------ portal_base.html (dashboard layout)
 export function PortalLayout() {
   const { user, setUnread } = useAuth();
   const { pathname } = useLocation();
 
   useEffect(() => { document.body.className = "portal-body"; return () => { document.body.className = ""; }; }, []);
 
-  // moving to another page closes the phone menu, and refreshes the notification count (the old context processor)
   useEffect(() => {
     const menu = document.getElementById("portalSidebar");
     if (menu && menu.classList.contains("show")) Offcanvas.getOrCreateInstance(menu).hide();
     api("/notifications/").then((d) => setUnread(d.unread)).catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+
   }, [pathname]);
 
   return (
@@ -302,8 +294,6 @@ export function PortalLayout() {
   );
 }
 
-// ------------------------------------------------------------------ accounts/decorators.py
-// <RequireRole roles={["worker"]}> keeps everyone else out, exactly like @worker_required.
 export function RequireRole({ roles, children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
@@ -313,8 +303,6 @@ export function RequireRole({ roles, children }) {
   return children;
 }
 
-// ------------------------------------------------------------------ {% extends request.user.is_authenticated|yesno:"portal_base.html,base.html" %}
-// Pages like "Find Jobs", a job page, login and the profile forms look different for visitors and signed-in people.
 export function AdaptiveLayout() {
   const { user, loading } = useAuth();
   if (loading) return <Loading />;

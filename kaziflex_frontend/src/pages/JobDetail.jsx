@@ -8,7 +8,6 @@ import { dateFmt, floatformat, intcomma, truncatechars } from "../format.js";
 import JobCard from "../components/JobCard.jsx";
 import { Br, ErrorNote, Loading } from "../components/common.jsx";
 
-// jobs/job_detail.html: one job in full, plus the apply box that fits who is looking.
 export default function JobDetail() {
   const { id } = useParams();
   const { user } = useAuth();
@@ -50,7 +49,7 @@ export default function JobDetail() {
         )}
 
         <div className="row g-4 mt-1">
-          {/* ============ LEFT: the job ============ */}
+
           <div className="col-lg-8">
             <img className="job-hero-img mb-4" src={job.image_url} alt={job.title} />
 
@@ -90,7 +89,6 @@ export default function JobDetail() {
             </div>
           </div>
 
-          {/* ============ RIGHT: positions and the apply box ============ */}
           <div className="col-lg-4">
             <div className="portal-card mb-4">
               <h2 className="h6 fw-bold">Positions</h2>

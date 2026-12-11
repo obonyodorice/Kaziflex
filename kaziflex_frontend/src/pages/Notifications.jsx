@@ -6,7 +6,6 @@ import { naturaltime } from "../format.js";
 import { ErrorNote, Loading } from "../components/common.jsx";
 import ShowMore from "../components/ShowMore.jsx";
 
-// accounts/notifications.html
 export default function Notifications() {
   useTitle("Notifications - KaziFlex");
   const navigate = useNavigate();
@@ -15,7 +14,6 @@ export default function Notifications() {
   if (loading && !data) return <Loading />;
   if (error) return <ErrorNote error={error} />;
 
-  // Opening a notification marks it as read, then goes to the page it points to.
   const open = async (n) => {
     if (!n.is_read) await api(`/notifications/${n.id}/read/`, { method: "POST" }).catch(() => {});
     if (n.link) navigate(n.link); else reload();

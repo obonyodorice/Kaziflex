@@ -3,10 +3,8 @@ import { api, errorText } from "../../api.js";
 import { useFlash } from "../../flash.jsx";
 import { useApi, useTitle } from "../../hooks.js";
 import { dateFmt, floatformat, intcomma } from "../../format.js";
-import { ErrorNote, Loading } from "../../components/common.jsx";
+import { ApplicationStatus, ErrorNote, JobStatusBadge, Loading } from "../../components/common.jsx";
 
-// jobs/worker/my_jobs.html: every application on one page, in tabs (All, Pending, Active, Completed).
-// Also used for /worker/jobs/active and /worker/jobs/completed, which just open the matching tab.
 export default function WorkerJobs({ tab: tabFromPath }) {
   useTitle("My Jobs - KaziFlex");
   const [params] = useSearchParams();
@@ -59,7 +57,12 @@ export default function WorkerJobs({ tab: tabFromPath }) {
             </div>
             <div className="text-end">
               <span className={`badge text-bg-${a.status_style}`}>{a.status_display}</span>
-              {a.status === "accepted" && <div className="mt-1"><span className={`badge text-bg-${a.job.status_style}`}>Job: {a.job.status_display}</span></div>}
+              {a.status === "accepted" && (
+                <div className="mt-1 d-flex flex-column align-items-end gap-1">
+                  <JobStatusBadge job={a.job} />
+                  <ApplicationStatus a={a} />
+                </div>
+              )}
             </div>
           </div>
 

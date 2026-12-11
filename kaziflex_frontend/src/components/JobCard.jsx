@@ -1,8 +1,6 @@
 import { Link } from "react-router-dom";
 import { dateFmt, intcomma, floatformat, pluralize, truncatechars } from "../format.js";
 
-// includes/job_card.html: photo on the left, details on the right (the CSS does the layout).
-// `job` is one item from the API (/api/jobs/, /api/home/, /api/worker/dashboard/).
 export default function JobCard({ job }) {
   const url = `/jobs/${job.id}`;
   const full = job.positions_remaining === 0;

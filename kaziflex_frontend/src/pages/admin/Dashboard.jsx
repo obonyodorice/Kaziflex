@@ -12,7 +12,6 @@ import ShowMore from "../../components/ShowMore.jsx";
 const COLOURS = ["#2563EB", "#F97316", "#7C3AED", "#16A34A", "#94A3B8"];
 const kes = (n) => `KES ${intcomma(floatformat(n, 0))}`;
 
-// the line chart ("Platform Overview")
 function OverviewChart({ chart }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -29,7 +28,6 @@ function OverviewChart({ chart }) {
   return <canvas ref={ref} id="overviewChart" role="img" aria-label="New users, jobs and applications each week" />;
 }
 
-// the two doughnut charts
 function Donut({ id, label, data, palette }) {
   const ref = useRef(null);
   useEffect(() => {
@@ -43,7 +41,6 @@ function Donut({ id, label, data, palette }) {
   return <canvas ref={ref} id={id} role="img" aria-label={label} />;
 }
 
-// core/admin/dashboard.html: Administrator dashboard. Every number comes from the database.
 export default function AdminDashboard() {
   useTitle("Administrator Dashboard - KaziFlex");
   const { user } = useAuth();
@@ -64,7 +61,7 @@ export default function AdminDashboard() {
 
   return (
     <>
-      {/* ============ welcome banner ============ */}
+
       <section className="welcome-banner mb-4">
         <div className="welcome-text">
           <h1>Welcome back, <span>{user.name}</span>!</h1>
@@ -74,7 +71,6 @@ export default function AdminDashboard() {
         <img src="/img/admin-banner.jpg" alt="" onError={(e) => { e.target.style.display = "none"; }} />
       </section>
 
-      {/* ============ four number tiles ============ */}
       <div className="row g-3 mb-4">
         <div className="col-6 col-xl-3">
           <Link to="/portal/users" className="stat-tile tile-orange">
@@ -106,7 +102,6 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* ============ needs attention ============ */}
       <div className="row g-3 mb-4">
         <div className="col-6 col-xl-3"><Link to="/portal/users?verified=no" className="text-reset"><StatCard icon="bi-person-check" label="Users to verify" value={d.unverified_count} tone="primary" /></Link></div>
         <div className="col-6 col-xl-3"><Link to="/portal/jobs?moderation=flagged" className="text-reset"><StatCard icon="bi-flag" label="Flagged jobs" value={d.flagged_jobs} tone="primary" /></Link></div>
@@ -114,7 +109,6 @@ export default function AdminDashboard() {
         <div className="col-6 col-xl-3"><Link to="/portal/subscriptions?status=pending" className="text-reset"><StatCard icon="bi-credit-card" label="Subscriptions to activate" value={d.pending_subscriptions} tone="primary" /></Link></div>
       </div>
 
-      {/* ============ overview chart + recent activity ============ */}
       <div className="row g-4 mb-4" id="analytics">
         <div className="col-xl-8">
           <div className="dash-card">
@@ -139,7 +133,6 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* ============ moderation queue + donuts ============ */}
       <div className="row g-4 mb-4">
         <div className="col-xl-6">
           <div className="dash-card">
@@ -199,7 +192,6 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      {/* ============ revenue ============ */}
       <div id="revenue">
         <div className="perf-card">
           <h2 className="mb-3"><i className="bi bi-cash-coin text-success" /> Platform Revenue</h2>

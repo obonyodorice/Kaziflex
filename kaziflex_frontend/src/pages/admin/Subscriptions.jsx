@@ -5,7 +5,6 @@ import { useApi, useTitle } from "../../hooks.js";
 import { dateFmt, floatformat, intcomma } from "../../format.js";
 import { ErrorNote, Loading, StatusFilter } from "../../components/common.jsx";
 
-// core/admin/subscriptions.html: an administrator activates a plan by hand once the employer's payment is confirmed.
 export default function AdminSubscriptions() {
   useTitle("Subscriptions - KaziFlex Admin");
   const [params] = useSearchParams();

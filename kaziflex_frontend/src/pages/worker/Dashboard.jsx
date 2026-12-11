@@ -1,13 +1,12 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth.jsx";
 import { useApi, useTitle } from "../../hooks.js";
-import { dateFmt, naturaltime, truncatechars } from "../../format.js";
+import { dateFmt, floatformat, intcomma, naturaltime, truncatechars } from "../../format.js";
 import JobCard from "../../components/JobCard.jsx";
 import ShareFab from "../../components/ShareFab.jsx";
 import ShowMore from "../../components/ShowMore.jsx";
-import { ErrorNote, Loading, StatCard } from "../../components/common.jsx";
+import { ApplicationStatus, ErrorNote, JobStatusBadge, Loading, StatCard } from "../../components/common.jsx";
 
-// jobs/worker/dashboard.html: the worker's home page (big icon buttons, short text).
 export default function WorkerDashboard() {
   useTitle("My Dashboard - KaziFlex");
   const { user } = useAuth();
@@ -30,7 +29,13 @@ export default function WorkerDashboard() {
         </div>
       )}
 
-      {/* big buttons */}
+      {!user.is_verified && (
+        <div className="alert alert-warning d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <span><i className="bi bi-shield-check me-1" /> Get verified: upload a photo of your National ID so employers can trust you.</span>
+          <Link to="/accounts/worker/profile" className="btn btn-primary btn-sm">Verify my account</Link>
+        </div>
+      )}
+
       <div className="row g-3 mb-4">
         <div className="col-6 col-md-3"><Link className="big-tile accent" to="/jobs"><i className="bi bi-search" />Find Jobs</Link></div>
         <div className="col-6 col-md-3"><Link className="big-tile" to="/worker/jobs"><i className="bi bi-briefcase" />My Jobs</Link></div>
@@ -38,17 +43,17 @@ export default function WorkerDashboard() {
         <div className="col-6 col-md-3"><Link className="big-tile" to="/accounts/worker/profile"><i className="bi bi-person-circle" />My Profile</Link></div>
       </div>
 
-      {/* numbers */}
       <div className="row g-3 mb-4">
-        <div className="col-6 col-lg-3"><StatCard icon="bi-send" label="Applications" value={data.application_count} tone="primary" /></div>
-        <div className="col-6 col-lg-3"><StatCard icon="bi-hourglass-split" label="Waiting for reply" value={data.pending_count} tone="warning" /></div>
-        <div className="col-6 col-lg-3"><StatCard icon="bi-hammer" label="Active jobs" value={data.active_assignments.length} tone="success" /></div>
-        <div className="col-6 col-lg-3"><StatCard icon="bi-check2-circle" label="Completed jobs" value={data.completed_count} tone="secondary" /></div>
+        <div className="col-6 col-lg"><StatCard icon="bi-send" label="Applications" value={data.application_count} tone="primary" /></div>
+        <div className="col-6 col-lg"><StatCard icon="bi-hourglass-split" label="Waiting for reply" value={data.pending_count} tone="warning" /></div>
+        <div className="col-6 col-lg"><StatCard icon="bi-hammer" label="Active jobs" value={data.active_count} tone="success" /></div>
+        <div className="col-6 col-lg"><StatCard icon="bi-check2-circle" label="Completed jobs" value={data.completed_count} tone="secondary" /></div>
+        <div className="col-6 col-lg"><StatCard icon="bi-cash-coin" label="Paid to me (KES)" value={intcomma(floatformat(data.total_paid, 0))} tone="primary" /></div>
       </div>
 
       <div className="row g-4">
         <div className="col-xl-8">
-          {/* active assignments */}
+
           <div className="portal-card mb-4">
             <div className="d-flex justify-content-between align-items-center mb-2">
               <h2 className="h6 fw-bold mb-0">My active jobs</h2>
@@ -62,12 +67,14 @@ export default function WorkerDashboard() {
                   <strong>{a.job.title}</strong>
                   <div className="small text-secondary"><i className="bi bi-calendar-event" /> {dateFmt(a.job.job_date, "D, j M")} &middot; <i className="bi bi-geo-alt" /> {a.job.location}</div>
                 </div>
-                <span className={`badge text-bg-${a.job.status_style}`}>{a.job.status_display}</span>
+                <span className="d-flex flex-column align-items-end gap-1">
+                  <JobStatusBadge job={a.job} />
+                  <ApplicationStatus a={a} />
+                </span>
               </Link>
             ))}</ShowMore>
           </div>
 
-          {/* recommended */}
           <div className="d-flex justify-content-between align-items-center mb-3">
             <h2 className="h6 fw-bold mb-0">Jobs for you</h2>
             <Link className="small" to="/jobs">See all jobs</Link>
@@ -80,7 +87,7 @@ export default function WorkerDashboard() {
         </div>
 
         <div className="col-xl-4">
-          {/* notifications */}
+
           <div className="portal-card mb-4">
             <div className="d-flex justify-content-between align-items-center mb-2">
               <h2 className="h6 fw-bold mb-0">Latest news</h2>
@@ -95,7 +102,6 @@ export default function WorkerDashboard() {
             ))}</ShowMore>
           </div>
 
-          {/* recent applications */}
           <div className="portal-card">
             <h2 className="h6 fw-bold">My recent applications</h2>
             {data.recent_applications.length === 0 && <p className="text-secondary mb-0">You have not applied for any job yet.</p>}
@@ -109,7 +115,6 @@ export default function WorkerDashboard() {
         </div>
       </div>
 
-      {/* the small "Share KaziFlex" button (bottom right) */}
       <ShareFab />
     </>
   );

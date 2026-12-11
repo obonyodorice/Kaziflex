@@ -6,13 +6,12 @@ import { useFlash } from "../flash.jsx";
 import { useApi, useTitle } from "../hooks.js";
 import { FormPage, Row, asList } from "../components/forms.jsx";
 
-// "Report a problem": goes to the KaziFlex administrators (jobs/views.py submit_complaint).
 export default function Complaint() {
   useTitle("Report a problem - KaziFlex");
   const { user } = useAuth();
   const navigate = useNavigate();
   const { flash } = useFlash();
-  // Only offer jobs the person is actually part of.
+
   const { data } = useApi(user.is_employer ? "/employer/jobs/" : "/worker/applications/");
   const jobs = data ? (user.is_employer ? data.results : data.results.map((a) => a.job)) : [];
   const unique = jobs.filter((j, i) => jobs.findIndex((x) => x.id === j.id) === i);
