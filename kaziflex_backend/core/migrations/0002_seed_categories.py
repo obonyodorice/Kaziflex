@@ -13,7 +13,6 @@ CATEGORIES = [
     ("Other Casual Jobs", "other", "bi-tools"),
 ]
 
-# PLACEHOLDER prices. Change them in the Django admin.
 FEE_TIERS = [(1, 2, 100), (3, 5, 200), (6, 10, 350), (11, None, 500)]
 PLANS = [
     ("Basic", 299, 10, "Up to 10 job postings a month\nApplicant management\nWorkforce and payment tracking"),
@@ -37,7 +36,6 @@ def seed(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("core", "0001_initial"),
         ("billing", "0001_initial"),

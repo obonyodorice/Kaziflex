@@ -3,8 +3,6 @@ from django.templatetags.static import static
 
 
 class Category(models.Model):
-    """A kind of casual work (Cleaning, Plumbing...). Used by jobs and by workers' skills."""
-
     name = models.CharField(max_length=60, unique=True)
     slug = models.SlugField(unique=True)
     icon = models.CharField(max_length=40, default="bi-briefcase", help_text="A Bootstrap Icons class, e.g. bi-droplet")
@@ -20,15 +18,12 @@ class Category(models.Model):
 
     @property
     def image_url(self):
-        """Uploaded photo if there is one, otherwise static/img/categories/<slug>.jpg."""
         if self.image:
             return self.image.url
         return static(f"img/categories/{self.slug}.jpg")
 
 
 class Testimonial(models.Model):
-    """Shown on the landing page. Only add real feedback from real users."""
-
     name = models.CharField(max_length=80)
     description = models.CharField(max_length=120, help_text='e.g. "Cleaner, Mombasa" or "Hardware shop owner, Nakuru"')
     quote = models.TextField()

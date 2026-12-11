@@ -1,9 +1,12 @@
+import uuid
+from datetime import timedelta
+
 from django.db import models
+from django.db.models import Q
 from django.utils import timezone
 
 
 class FeeTier(models.Model):
-
     min_workers = models.PositiveSmallIntegerField()
     max_workers = models.PositiveSmallIntegerField(null=True, blank=True, help_text="Leave empty for 'and above'")
     fee = models.DecimalField("posting fee (KES)", max_digits=8, decimal_places=2)
@@ -25,7 +28,6 @@ class FeeTier(models.Model):
 
 
 class Plan(models.Model):
-
     name = models.CharField(max_length=60)
     monthly_price = models.DecimalField("price per month (KES)", max_digits=8, decimal_places=2)
     included_jobs = models.PositiveSmallIntegerField(
@@ -47,7 +49,6 @@ class Plan(models.Model):
 
 
 class Subscription(models.Model):
-
     class Status(models.TextChoices):
         PENDING = "pending", "Waiting for payment"
         ACTIVE = "active", "Active"
@@ -74,7 +75,6 @@ class Subscription(models.Model):
 
 
 class PostingFee(models.Model):
-
     class Reason(models.TextChoices):
         INTRO_FREE = "intro_free", "Free introductory posting"
         PLAN_INCLUDED = "plan_included", "Covered by subscription"
@@ -99,3 +99,85 @@ class PostingFee(models.Model):
 
     def __str__(self):
         return f"{self.job} - KES {self.amount}"
+
+
+class MpesaPayment(models.Model):
+    class Status(models.TextChoices):
+        STARTING = "starting", "Waiting for M-Pesa"
+        PENDING = "pending", "Waiting for confirmation"
+        SUCCEEDED = "succeeded", "Paid"
+        FAILED = "failed", "Payment failed"
+        SUPERSEDED = "superseded", "Replaced sandbox attempt"
+
+    class Payout(models.TextChoices):
+        NONE = "", "Not a wage payment"
+        SENDING = "sending", "Sending to worker"
+        PAID = "paid", "Sent to worker"
+        FAILED = "failed", "Could not reach worker"
+
+    OPEN_STATUSES = (Status.STARTING, Status.PENDING)
+    PAYOUT_TIMEOUT = timedelta(minutes=3)
+    TIMEOUT_MESSAGE = "M-Pesa did not confirm the transfer. Check the worker's phone before sending again."
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    callback_token = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    job = models.ForeignKey("jobs.Job", on_delete=models.PROTECT, related_name="mpesa_payments", null=True, blank=True)
+    subscription = models.ForeignKey(Subscription, on_delete=models.PROTECT, related_name="mpesa_payments", null=True, blank=True)
+    application = models.ForeignKey("jobs.Application", on_delete=models.PROTECT, related_name="mpesa_payments", null=True, blank=True)
+    amount = models.DecimalField(max_digits=8, decimal_places=2)
+    phone = models.CharField(max_length=12)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.STARTING)
+    checkout_id = models.CharField(max_length=100, unique=True, null=True, blank=True)
+    merchant_id = models.CharField(max_length=100, blank=True)
+    receipt = models.CharField(max_length=40, blank=True)
+    message = models.CharField(max_length=255, blank=True)
+    payout_status = models.CharField(max_length=10, choices=Payout.choices, default=Payout.NONE, blank=True)
+    payout_receipt = models.CharField(max_length=40, blank=True)
+    payout_message = models.CharField(max_length=255, blank=True)
+    payout_started_at = models.DateTimeField(null=True, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["job"], condition=Q(status__in=("starting", "pending", "succeeded")), name="mpesa_payment_per_job",
+            ),
+            models.UniqueConstraint(
+                fields=["subscription"], condition=Q(status__in=("starting", "pending", "succeeded")),
+                name="mpesa_payment_per_subscription",
+            ),
+            models.UniqueConstraint(
+                fields=["application"], condition=Q(status__in=("starting", "pending")), name="mpesa_open_payment_per_application",
+            ),
+        ]
+
+    def __str__(self):
+        return f"M-Pesa payment {self.pk}"
+
+    @property
+    def payout_timed_out(self):
+        started = self.payout_started_at or self.created_at
+        return self.payout_status == self.Payout.SENDING and timezone.now() > started + self.PAYOUT_TIMEOUT
+
+    @property
+    def payout_state(self):
+        """The payout status to show: a transfer M-Pesa never confirmed counts as failed."""
+        return self.Payout.FAILED if self.payout_timed_out else self.payout_status
+
+    @property
+    def is_sending(self):
+        """Wages collected from the employer and still on their way to the worker."""
+        return self.status == self.Status.SUCCEEDED and self.payout_state == self.Payout.SENDING
+
+    @property
+    def outcome(self):
+        """One simple answer for every screen: pending, successful or failed."""
+        if self.status in self.OPEN_STATUSES:
+            return "pending"
+        if self.status != self.Status.SUCCEEDED:
+            return "failed"
+        if not self.application_id:
+            return "successful"
+        return {self.Payout.PAID: "successful", self.Payout.FAILED: "failed"}.get(self.payout_state, "pending")

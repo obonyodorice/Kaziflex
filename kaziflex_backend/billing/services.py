@@ -1,5 +1,9 @@
+from datetime import timedelta
+
 from django.db.models import Sum
 from django.utils import timezone
+
+from accounts.notifications import notify
 
 from .models import FeeTier, PostingFee, Subscription
 from .rules import decide_fee
@@ -38,13 +42,23 @@ def quote_posting_fee(employer, workers_required):
     return {"amount": amount, "reason": reason, "explanation": explanations[reason], "tier": tier, "standard_fee": standard_fee}
 
 
-def record_posting_fee(job):
-    quote = quote_posting_fee(job.employer, job.workers_required)
+def record_posting_fee(job, quote=None):
+    if quote is None:
+        quote = quote_posting_fee(job.employer, job.workers_required)
     return PostingFee.objects.create(
         job=job, employer=job.employer, workers_required=job.workers_required, amount=quote["amount"],
         reason=quote["reason"],
         status=PostingFee.Status.WAIVED if quote["amount"] == 0 else PostingFee.Status.DUE,
     )
+
+
+def activate_subscription(subscription, *, started_on=None, expires_on=None):
+    subscription.status = Subscription.Status.ACTIVE
+    subscription.started_on = started_on or timezone.localdate()
+    subscription.expires_on = expires_on or subscription.started_on + timedelta(days=30)
+    subscription.save(update_fields=["status", "started_on", "expires_on"])
+    notify(subscription.employer.user, "Subscription active",
+           f"Your {subscription.plan.name} plan is active until {subscription.expires_on:%d %b %Y}.")
 
 
 def revenue_totals():
