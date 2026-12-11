@@ -39,7 +39,6 @@ class WagePayment(models.Model):
 
 
 class Rating(models.Model):
-
     class GivenBy(models.TextChoices):
         EMPLOYER = "employer", "Employer"
         WORKER = "worker", "Worker"

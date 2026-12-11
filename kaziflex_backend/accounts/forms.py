@@ -1,19 +1,10 @@
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm
 from django.contrib.auth.password_validation import validate_password
 from django.db import transaction
 
 from .models import EmployerProfile, User, WorkerProfile
 from .utils import PHONE_PATTERN, looks_like_phone, normalize_phone
 
-
-class PhoneAuthenticationForm(AuthenticationForm):
-
-    username = forms.CharField(label="Phone number", widget=forms.TextInput(attrs={"autofocus": True, "inputmode": "tel"}))
-
-    def clean_username(self):
-        value = self.cleaned_data["username"].strip()
-        return normalize_phone(value) if looks_like_phone(value) else value
 
 
 class WorkerRegisterForm(forms.Form):
@@ -66,29 +57,3 @@ class EmployerRegisterForm(WorkerRegisterForm):
         EmployerProfile.objects.create(
             user=user, business_name=self.cleaned_data["business_name"], location=self.cleaned_data["location"]
         )
-
-
-class WorkerProfileForm(forms.ModelForm):
-    full_name = forms.CharField(max_length=100)
-
-    class Meta:
-        model = WorkerProfile
-        fields = ["full_name", "photo", "location", "experience_years", "skills", "bio", "id_number", "is_available"]
-        widgets = {"skills": forms.CheckboxSelectMultiple, "bio": forms.Textarea(attrs={"rows": 3})}
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["full_name"].initial = self.instance.user.first_name
-
-    def save(self, commit=True):
-        profile = super().save(commit=commit)
-        profile.user.first_name = self.cleaned_data["full_name"]
-        profile.user.save(update_fields=["first_name"])
-        return profile
-
-
-class EmployerProfileForm(forms.ModelForm):
-    class Meta:
-        model = EmployerProfile
-        fields = ["business_name", "logo", "location", "description"]
-        widgets = {"description": forms.Textarea(attrs={"rows": 3})}

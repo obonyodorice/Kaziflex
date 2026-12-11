@@ -4,11 +4,10 @@ from django.utils import timezone
 from billing.services import fee_tier_for
 from core.models import Category
 
-from .models import Complaint, Job
+from .models import Job
 
 
 class JobForm(forms.ModelForm):
-
     class Meta:
         model = Job
         fields = ["title", "category", "description", "image", "location", "workers_required", "pay_amount",
@@ -48,15 +47,8 @@ class JobForm(forms.ModelForm):
         return cleaned
 
 
-class ApplyForm(forms.Form):
-    note = forms.CharField(
-        max_length=300, required=False, label="Short message to the employer (optional)",
-        widget=forms.Textarea(attrs={"rows": 2, "placeholder": "e.g. I have 2 years' experience in warehouse work."}),
-    )
-
 
 class JobFilterForm(forms.Form):
-
     q = forms.CharField(required=False, label="Search",
                         widget=forms.TextInput(attrs={"placeholder": "Search jobs, e.g. cleaner, loader"}))
     location = forms.CharField(required=False,
@@ -65,20 +57,3 @@ class JobFilterForm(forms.Form):
     min_pay = forms.DecimalField(required=False, min_value=0, label="Minimum pay (KES)")
     pay_basis = forms.ChoiceField(required=False, choices=[("", "Hourly or daily")] + list(Job.PayBasis.choices))
     date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}), label="Job date")
-
-
-class ComplaintForm(forms.ModelForm):
-    class Meta:
-        model = Complaint
-        fields = ["job", "subject", "description"]
-        widgets = {"description": forms.Textarea(attrs={"rows": 4})}
-
-    def __init__(self, user, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        if user.is_employer:
-            jobs = Job.objects.filter(employer=user.employer_profile)
-        else:
-            jobs = Job.objects.filter(applications__worker=user.worker_profile)
-        self.fields["job"].queryset = jobs.distinct()
-        self.fields["job"].required = False
-        self.fields["job"].empty_label = "Not about a specific job"

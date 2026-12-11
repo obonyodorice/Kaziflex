@@ -19,14 +19,18 @@ def refresh_job_status(job):
 
 
 @transaction.atomic
-def publish_job(job):
+def publish_job(job, quote=None):
     if job.status != Job.Status.DRAFT:
         raise ValidationError("This job has already been published.")
-    fee = record_posting_fee(job)
+    fee = record_posting_fee(job, quote)
+    open_job(job)
+    return fee
+
+
+def open_job(job):
     job.status = Job.Status.OPEN
     job.published_at = timezone.now()
     job.save(update_fields=["status", "published_at", "updated_at"])
-    return fee
 
 
 JOB_ACTIONS = {
@@ -84,7 +88,7 @@ def withdraw_application(application):
     if job.status in (Job.Status.IN_PROGRESS, Job.Status.COMPLETED, Job.Status.CANCELLED):
         raise ValidationError("You can no longer withdraw from this job.")
     if application.status == Application.Status.ACCEPTED:
-        job.workers_recruited = max(job.workers_recruited - 1, 0)   # the place is free again
+        job.workers_recruited = max(job.workers_recruited - 1, 0)
         job.save(update_fields=["workers_recruited", "updated_at"])
         notify(job.employer.user, "A worker withdrew",
                f"{application.worker.user.display_name} withdrew from '{job.title}'.", f"/employer/jobs/{job.pk}/applicants/")
@@ -119,7 +123,7 @@ def decide_application(application, decision):
         if previous == Application.Status.WITHDRAWN:
             raise ValidationError("This worker withdrew their application.")
         if previous == Application.Status.ACCEPTED:
-            job.workers_recruited = max(job.workers_recruited - 1, 0)   # free the place again
+            job.workers_recruited = max(job.workers_recruited - 1, 0)
             job.save(update_fields=["workers_recruited", "updated_at"])
         application.status = Application.Status.REJECTED
         notify(application.worker.user, "Application update", f"Your application for '{job.title}' was not successful this time.", link)

@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib.auth import authenticate
+from django.db import transaction
 from django.db.models import Avg, Case, Count, IntegerField, Q, Sum, Value, When
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -13,19 +14,21 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.models import User, WorkerProfile
+from accounts.models import EmployerProfile, User, WorkerProfile
 from accounts.notifications import notify
 from accounts.utils import looks_like_phone, normalize_phone
-from billing.models import FeeTier, PostingFee, Plan, Subscription
-from billing.services import current_subscription, quote_posting_fee
+from billing.models import FeeTier, MpesaPayment, PostingFee, Plan, Subscription
+from billing.payments import job_fee
+from billing.services import current_subscription
 from core.models import Category, Testimonial
 from jobs import services
 from jobs.forms import JobFilterForm
 from jobs.models import Application, Job
 from workforce.models import Attendance, Rating, WagePayment
-from workforce.services import application_money
+from workforce.services import application_money, job_payment_summary
 
 from .pagination import JobPagination, StandardPagination
+from .payment_views import latest_payment
 from .permissions import IsEmployer, IsEmployerOrAdmin, IsWorker
 from .serializers import (
     ApplicationSerializer, AttendanceSerializer, AttendanceWriteSerializer, CategorySerializer, ComplaintSerializer,
@@ -45,15 +48,15 @@ def _own_job(request, pk, **extra):
 
 
 def _hired(request):
-    """Accepted applications for the logged-in employer's jobs."""
     return (Application.objects.filter(job__employer=request.user.employer_profile, status=Application.Status.ACCEPTED)
             .select_related("worker__user", "job__category", "job__employer__user")
-            .prefetch_related("attendance_records", "payments", "ratings"))
+            .prefetch_related("attendance_records", "payments", "mpesa_payments", "ratings"))
 
 
 def _token_response(user, request, status_code=200):
     token, _ = Token.objects.get_or_create(user=user)
     return Response({"token": token.key, "user": UserSerializer(user, context={"request": request}).data}, status=status_code)
+
 
 class RegisterView(APIView):
     permission_classes = [AllowAny]
@@ -74,7 +77,7 @@ class LoginView(APIView):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         raw = serializer.validated_data["phone"].strip()
-        username = normalize_phone(raw) if looks_like_phone(raw) else raw   # the site owner may use a plain username
+        username = normalize_phone(raw) if looks_like_phone(raw) else raw
         user = authenticate(request=request, username=username, password=serializer.validated_data["password"])
         if user is None:
             fail("Wrong phone number or password.")
@@ -93,7 +96,6 @@ class MeView(APIView):
 
 
 class ProfileView(APIView):
-
     def _serializer(self, request, **kwargs):
         user = request.user
         if user.is_worker:
@@ -203,7 +205,6 @@ class JobDetailView(APIView):
         return Response(data)
 
 
-#worker
 class ApplyView(APIView):
     permission_classes = [IsWorker]
 
@@ -241,6 +242,8 @@ class WorkerDashboardView(APIView):
             "pending_count": applications.filter(status__in=["applied", "shortlisted"]).count(),
             "application_count": applications.exclude(status="withdrawn").count(),
             "completed_count": accepted.filter(job__status=Job.Status.COMPLETED).count(),
+            "active_count": accepted.filter(job__status__in=Job.ACTIVE_STATUSES).count(),
+            "total_paid": float(WagePayment.objects.filter(application__worker=worker).aggregate(t=Sum("amount"))["t"] or 0),
             "needs_skills": not worker.skills.exists(),
             "recommended_jobs": JobSerializer(recommended, many=True, context=ctx).data,
             "active_assignments": ApplicationSerializer(accepted.filter(job__status__in=Job.ACTIVE_STATUSES)[:5], many=True, context=ctx).data,
@@ -255,7 +258,7 @@ class WorkerApplicationsView(APIView):
     def get(self, request):
         mine = (request.user.worker_profile.applications
                 .select_related("job__category", "job__employer__user", "worker__user")
-                .prefetch_related("attendance_records", "payments", "ratings"))
+                .prefetch_related("attendance_records", "payments", "mpesa_payments", "ratings"))
         accepted = mine.filter(status=Application.Status.ACCEPTED)
         tabs = {
             "all": mine,
@@ -274,7 +277,6 @@ class WorkerApplicationsView(APIView):
         })
 
 
-# employer: jobs
 class EmployerDashboardView(APIView):
     permission_classes = [IsEmployer]
 
@@ -283,7 +285,8 @@ class EmployerDashboardView(APIView):
         jobs = employer.jobs.all()
         applications = Application.objects.filter(job__employer=employer)
         wages_paid = WagePayment.objects.filter(application__job__employer=employer).aggregate(t=Sum("amount"))["t"] or 0
-        fees = PostingFee.objects.filter(employer=employer).aggregate(t=Sum("amount"))["t"] or 0
+        fees = PostingFee.objects.filter(employer=employer, status=PostingFee.Status.PAID).aggregate(t=Sum("amount"))["t"] or 0
+        completed = jobs.filter(status=Job.Status.COMPLETED)
         today = timezone.localdate()
         weeks = [(today - timedelta(days=7 * w + 6), today - timedelta(days=7 * w)) for w in range(4, -1, -1)]
         totals = jobs.exclude(status__in=[Job.Status.DRAFT, Job.Status.CANCELLED]).aggregate(
@@ -292,6 +295,8 @@ class EmployerDashboardView(APIView):
         return Response({
             "profile": EmployerProfileSerializer(employer, context=ctx).data,
             "active_jobs": jobs.filter(status__in=Job.ACTIVE_STATUSES).count(),
+            "completed_jobs": completed.count(),
+            "completed_paid": sum(job_payment_summary(job)["all_paid"] for job in completed),
             "applications_received": applications.count(),
             "new_applications": applications.filter(status=Application.Status.APPLIED).count(),
             "workers_hired": jobs.aggregate(t=Sum("workers_recruited"))["t"] or 0,
@@ -335,14 +340,17 @@ class EmployerJobDetailView(APIView):
         job = _own_job(request, pk)
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
+    @transaction.atomic
     def patch(self, request, pk):
-        job = _own_job(request, pk)
+        job = get_object_or_404(Job.objects.select_for_update(), pk=pk, employer=request.user.employer_profile)
         if not job.is_editable:
             fail("A job that has started, finished or been cancelled can no longer be edited.")
+        if job.status == Job.Status.DRAFT and job.mpesa_payments.filter(status__in=MpesaPayment.OPEN_STATUSES).exists():
+            fail("Wait for M-Pesa to confirm the posting fee before editing this job.")
         serializer = JobWriteSerializer(job, data=request.data, partial=True, context={"request": request})
         serializer.is_valid(raise_exception=True)
         job = serializer.save()
-        services.refresh_job_status(job)  
+        services.refresh_job_status(job)
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
 
@@ -350,20 +358,29 @@ class JobFeeView(APIView):
     permission_classes = [IsEmployer]
 
     def get(self, request, pk):
-        job = _own_job(request, pk, status=Job.Status.DRAFT)
-        quote = quote_posting_fee(job.employer, job.workers_required)
+        job = _own_job(request, pk)
+        fee = getattr(job, "posting_fee", None)
+        if job.status != Job.Status.DRAFT and fee is None:
+            raise Http404
+        quote = job_fee(job)
         return Response({
             "amount": float(quote["amount"]), "reason": quote["reason"], "explanation": quote["explanation"],
             "standard_fee": float(quote["standard_fee"]), "tier": quote["tier"].label if quote["tier"] else None,
+            "fee_status": fee.status if fee else None, "payment": latest_payment(job),
         })
 
 
 class JobPublishView(APIView):
     permission_classes = [IsEmployer]
 
+    @transaction.atomic
     def post(self, request, pk):
-        job = _own_job(request, pk, status=Job.Status.DRAFT)
-        services.publish_job(job)
+        employer = EmployerProfile.objects.select_for_update().get(user=request.user)
+        job = get_object_or_404(Job.objects.select_for_update(), pk=pk, employer=employer, status=Job.Status.DRAFT)
+        quote = job_fee(job)
+        if quote["amount"] > 0:
+            fail("Pay the posting fee with M-Pesa to publish this job.")
+        services.publish_job(job, quote)
         job.refresh_from_db()
         return Response(JobDetailSerializer(job, context={"request": request}).data)
 
@@ -371,9 +388,12 @@ class JobPublishView(APIView):
 class JobActionView(APIView):
     permission_classes = [IsEmployer]
 
+    @transaction.atomic
     def post(self, request, pk):
-        job = _own_job(request, pk)
+        job = get_object_or_404(Job.objects.select_for_update(), pk=pk, employer=request.user.employer_profile)
         action = request.data.get("action")
+        if action == "cancel" and job.status == Job.Status.DRAFT and job.mpesa_payments.filter(status__in=MpesaPayment.OPEN_STATUSES).exists():
+            fail("Wait for M-Pesa to confirm the posting fee before cancelling this job.")
         if action == "toggle_recruitment":
             services.toggle_recruitment(job)
         elif action in services.JOB_ACTIONS:
@@ -412,7 +432,6 @@ class DecideView(APIView):
         return Response(ApplicationSerializer(application, context={"request": request, "show_phone": True}).data)
 
 
-# employer: workers, workforce, money
 class FindWorkersView(ListAPIView):
     permission_classes = [IsEmployer]
     serializer_class = WorkerCardSerializer
@@ -442,7 +461,6 @@ class WorkerDetailView(APIView):
     def get(self, request, pk):
         worker = get_object_or_404(WorkerProfile.objects.select_related("user").prefetch_related("skills"), pk=pk)
         reviews = Rating.objects.filter(application__worker=worker, given_by="employer").select_related("application__job__employer")[:10]
-        # Phone numbers are private: an employer sees one only after the worker applied to one of their jobs.
         can_see_phone = request.user.is_platform_admin or Application.objects.filter(
             worker=worker, job__employer=request.user.employer_profile).exists()
         return Response({
@@ -480,7 +498,7 @@ class AttendanceView(APIView):
         if job:
             applications = (job.applications.filter(status=Application.Status.ACCEPTED)
                             .select_related("worker__user", "job__category", "job__employer__user")
-                            .prefetch_related("attendance_records", "ratings"))
+                            .prefetch_related("attendance_records", "payments", "mpesa_payments", "ratings"))
             rows = ApplicationSerializer(applications, many=True, context=ctx).data
         return Response({"jobs": JobSerializer(jobs.select_related("category", "employer__user"), many=True, context=ctx).data,
                          "job": JobSerializer(job, context=ctx).data if job else None, "results": rows})
@@ -511,18 +529,17 @@ class PaymentsView(APIView):
 
     def post(self, request, pk):
         application = get_object_or_404(_hired(request), pk=pk)
-        balance = application_money(application)["balance"]
-        serializer = PaymentSerializer(data=request.data, context={"balance": balance})
+        money = application_money(application)
+        serializer = PaymentSerializer(data=request.data, context={"balance": money["balance"] - money["in_transit"]})
         serializer.is_valid(raise_exception=True)
         payment = serializer.save(application=application)
         notify(application.worker.user, "Payment recorded",
                f"{application.job.employer.business_name} recorded a payment of KES {payment.amount:,.0f} for '{application.job.title}'.",
-               "/worker/jobs/completed/")
+               "/worker/jobs")
         return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
 
 
 class RateView(APIView):
-
     def _load(self, request, pk):
         user = request.user
         if user.is_employer:
@@ -552,7 +569,6 @@ class RateView(APIView):
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 
-# employer: subscription
 class SubscriptionView(APIView):
     permission_classes = [IsEmployer]
 
@@ -565,6 +581,8 @@ class SubscriptionView(APIView):
             "fee_tiers": FeeTierSerializer(FeeTier.objects.all(), many=True).data,
             "current": SubscriptionSerializer(current).data if current else None,
             "pending": SubscriptionSerializer(pending).data if pending else None,
+            "current_payment": latest_payment(current),
+            "pending_payment": latest_payment(pending),
             "posting_fees": PostingFeeSerializer(employer.posting_fees.select_related("job")[:10], many=True).data,
             "free_posting_available": not employer.posting_fees.exists(),
         })
@@ -573,16 +591,22 @@ class SubscriptionView(APIView):
 class SubscribeView(APIView):
     permission_classes = [IsEmployer]
 
+    @transaction.atomic
     def post(self, request, pk):
         plan = get_object_or_404(Plan, pk=pk, is_active=True)
-        employer = request.user.employer_profile
-        if employer.subscriptions.filter(status=Subscription.Status.PENDING).exists():
-            fail("You already have a subscription request waiting for payment.")
+        employer = EmployerProfile.objects.select_for_update().get(user=request.user)
+        for stale in employer.subscriptions.filter(status=Subscription.Status.PENDING):
+            if stale.mpesa_payments.filter(status__in=MpesaPayment.OPEN_STATUSES).exists():
+                fail("Wait for the M-Pesa prompt on your phone to finish, then try again.")
+            stale.status = Subscription.Status.CANCELLED
+            stale.save(update_fields=["status"])
+        current = current_subscription(employer)
+        if current and current.plan_id == plan.pk:
+            fail("This plan is already active on your account.")
         subscription = Subscription.objects.create(employer=employer, plan=plan, amount=plan.monthly_price)
         return Response(SubscriptionSerializer(subscription).data, status=status.HTTP_201_CREATED)
 
 
-# both roles
 class NotificationListView(APIView):
     def get(self, request):
         items = request.user.notifications.all()[:50]
@@ -605,7 +629,6 @@ class NotificationsReadAllView(APIView):
 
 
 class ComplaintView(APIView):
-
     def get(self, request):
         return Response(ComplaintSerializer(request.user.complaints.all(), many=True, context={"request": request}).data)
 

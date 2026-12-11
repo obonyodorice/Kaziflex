@@ -2,7 +2,6 @@ from rest_framework.permissions import BasePermission
 
 
 class RolePermission(BasePermission):
-
     roles = ()
 
     def has_permission(self, request, view):

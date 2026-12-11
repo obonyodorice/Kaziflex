@@ -3,13 +3,15 @@ from rest_framework import serializers
 
 from accounts.forms import EmployerRegisterForm, WorkerRegisterForm
 from accounts.models import EmployerProfile, Notification, User, WorkerProfile
-from billing.models import FeeTier, Plan, PostingFee, Subscription
+from accounts.verification import tell_admins_about_new_id
+from billing.models import FeeTier, MpesaPayment, Plan, PostingFee, Subscription
+from billing.payments import retry_available
 from core.models import Category, Testimonial
 from jobs.forms import JobForm
 from jobs.models import Application, Complaint, Job
 from workforce.forms import AttendanceForm
 from workforce.models import Attendance, Rating, WagePayment
-from workforce.services import application_money
+from workforce.services import application_money, attendance_state, job_payment_summary, payment_state
 
 
 def form_errors(form):
@@ -18,7 +20,7 @@ def form_errors(form):
 
 class CategorySerializer(serializers.ModelSerializer):
     image_url = serializers.ReadOnlyField()
-    open_jobs = serializers.IntegerField(read_only=True) 
+    open_jobs = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Category
@@ -56,29 +58,69 @@ class WorkerCardSerializer(serializers.ModelSerializer):
     def get_phone(self, worker):
         return worker.user.phone if self.context.get("show_phone") else None
 
+
 class WorkerProfileSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(source="user.first_name", max_length=100)
     skills = serializers.PrimaryKeyRelatedField(many=True, queryset=Category.objects.all(), required=False)
     skills_detail = CategorySerializer(source="skills", many=True, read_only=True)
     average_rating = serializers.ReadOnlyField()
     jobs_completed = serializers.ReadOnlyField()
+    id_photo = serializers.ImageField(write_only=True, required=False)
+    has_id_photo = serializers.SerializerMethodField()
+    is_verified = serializers.BooleanField(source="user.is_verified", read_only=True)
 
     class Meta:
         model = WorkerProfile
         fields = ["id", "full_name", "photo", "location", "experience_years", "skills", "skills_detail", "bio",
-                  "id_number", "is_available", "average_rating", "jobs_completed"]
+                  "id_number", "id_photo", "has_id_photo", "id_status", "id_note", "is_verified", "is_available",
+                  "average_rating", "jobs_completed"]
+        read_only_fields = ["id_status", "id_note"]
+
+    def get_has_id_photo(self, profile):
+        return bool(profile.id_photo)
+
+    def validate_id_number(self, value):
+        value = value.strip()
+        if not value:
+            return value
+        if not (value.isdigit() and 7 <= len(value) <= 9):
+            raise serializers.ValidationError("Enter your National ID number using digits only (7 to 9 digits).")
+        if WorkerProfile.objects.filter(id_number=value).exclude(pk=getattr(self.instance, "pk", None)).exists():
+            raise serializers.ValidationError("This ID number is already used on another account.")
+        return value
+
+    def validate_id_photo(self, photo):
+        if photo.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError("The photo is too big. Please upload one under 5 MB.")
+        return photo
+
+    def validate(self, attrs):
+        changing_id = "id_photo" in attrs or ("id_number" in attrs and self.instance is not None and attrs["id_number"] != self.instance.id_number)
+        if self.instance is not None and self.instance.user.is_verified and changing_id:
+            raise serializers.ValidationError({"id_number": "Your account is already verified, so your ID cannot be changed."})
+        if "id_photo" in attrs:
+            number = attrs.get("id_number") or (self.instance.id_number if self.instance else "")
+            if not number:
+                raise serializers.ValidationError({"id_number": "Enter your ID number together with the photo."})
+        return attrs
 
     def update(self, instance, validated_data):
         user_data = validated_data.pop("user", {})
         skills = validated_data.pop("skills", None)
         for field, value in validated_data.items():
             setattr(instance, field, value)
+        sent_new_id = "id_photo" in validated_data
+        if sent_new_id:
+            instance.id_status = WorkerProfile.IdStatus.PENDING
+            instance.id_note = ""
         instance.save()
         if skills is not None:
             instance.skills.set(skills)
         if "first_name" in user_data:
             instance.user.first_name = user_data["first_name"]
             instance.user.save(update_fields=["first_name"])
+        if sent_new_id:
+            tell_admins_about_new_id(instance)
         return instance
 
 
@@ -146,7 +188,6 @@ class NotificationSerializer(serializers.ModelSerializer):
 
 
 class JobSerializer(serializers.ModelSerializer):
-    """A job card."""
     category = CategorySerializer(read_only=True)
     employer = EmployerMiniSerializer(read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
@@ -158,9 +199,18 @@ class JobSerializer(serializers.ModelSerializer):
     fill_percent = serializers.ReadOnlyField()
     image_url = serializers.ReadOnlyField()
     is_open_for_applications = serializers.ReadOnlyField()
-    my_status = serializers.CharField(read_only=True)      
-    applicant_count = serializers.IntegerField(read_only=True) 
+    my_status = serializers.CharField(read_only=True)
+    applicant_count = serializers.IntegerField(read_only=True)
     new_count = serializers.IntegerField(read_only=True)
+    payment_summary = serializers.SerializerMethodField()
+
+    def get_payment_summary(self, job):
+        """Only the employer who owns the job (and admins) see how far its wages are paid."""
+        request = self.context.get("request")
+        user = request.user if request else None
+        if user and user.is_authenticated and (user.is_platform_admin or job.employer.user_id == user.id):
+            return job_payment_summary(job)
+        return None
 
     class Meta:
         model = Job
@@ -169,12 +219,12 @@ class JobSerializer(serializers.ModelSerializer):
                   "workers_required", "workers_recruited", "positions_remaining", "fill_percent", "status",
                   "status_display", "status_style", "recruitment_closed", "moderation", "moderation_display",
                   "image_url", "is_open_for_applications", "is_editable", "published_at", "my_status",
-                  "applicant_count", "new_count"]
+                  "applicant_count", "new_count", "payment_summary"]
 
 
 class JobDetailSerializer(JobSerializer):
-    image = serializers.ImageField(read_only=True)        
-    admin_note = serializers.SerializerMethodField()        
+    image = serializers.ImageField(read_only=True)
+    admin_note = serializers.SerializerMethodField()
     my_application = serializers.SerializerMethodField()
     can_apply = serializers.SerializerMethodField()
     is_owner = serializers.SerializerMethodField()
@@ -214,7 +264,6 @@ class JobDetailSerializer(JobSerializer):
 
 
 class JobWriteSerializer(serializers.ModelSerializer):
-
     class Meta:
         model = Job
         fields = ["title", "category", "description", "image", "location", "workers_required", "pay_amount",
@@ -222,7 +271,7 @@ class JobWriteSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         data = {}
-        if self.instance is not None:           
+        if self.instance is not None:
             data.update(model_to_dict(self.instance, fields=list(JobForm.Meta.fields)))
             data.pop("image", None)
         for key, value in attrs.items():
@@ -245,11 +294,36 @@ class ApplicationSerializer(serializers.ModelSerializer):
     rated_by_me = serializers.SerializerMethodField()
     attendance = serializers.SerializerMethodField()
     payments = serializers.SerializerMethodField()
+    attendance_status = serializers.SerializerMethodField()
+    pay_status = serializers.SerializerMethodField()
+    last_payment = serializers.SerializerMethodField()
 
     class Meta:
         model = Application
         fields = ["id", "status", "status_display", "status_style", "note", "applied_at", "decided_at", "can_withdraw",
-                  "job", "worker", "money", "rated_by_me", "attendance", "payments"]
+                  "job", "worker", "money", "rated_by_me", "attendance", "payments", "attendance_status", "pay_status",
+                  "last_payment"]
+
+    def _accepted(self, application):
+        return application.status == Application.Status.ACCEPTED
+
+    def get_attendance_status(self, application):
+        return attendance_state(application) if self._accepted(application) else None
+
+    def _is_employer(self):
+        request = self.context.get("request")
+        return bool(request and request.user.is_authenticated and request.user.is_employer)
+
+    def get_pay_status(self, application):
+        if not self._accepted(application):
+            return None
+        state = payment_state(application, application_money(application))
+        # A worker only needs to know they are not paid yet; the failed transfer is the employer's to retry.
+        return "pending" if state == "failed" and not self._is_employer() else state
+
+    def get_last_payment(self, application):
+        payment = next(iter(application.mpesa_payments.all()), None) if self._accepted(application) and self._is_employer() else None
+        return MpesaPaymentSerializer(payment).data if payment else None
 
     def get_payments(self, application):
         if not self.context.get("with_payments"):
@@ -271,6 +345,7 @@ class ApplicationSerializer(serializers.ModelSerializer):
             return None
         return AttendanceSerializer(list(application.attendance_records.all())[:7], many=True).data
 
+
 class AttendanceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Attendance
@@ -290,6 +365,29 @@ class AttendanceWriteSerializer(serializers.Serializer):
         return attrs
 
 
+class MpesaPaymentSerializer(serializers.ModelSerializer):
+    """One M-Pesa transaction. `outcome` is always pending, successful or failed."""
+    receipt = serializers.SerializerMethodField()
+    payout_status = serializers.CharField(source="payout_state", read_only=True)
+    payout_message = serializers.SerializerMethodField()
+    outcome = serializers.ReadOnlyField()
+    retry_available = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MpesaPayment
+        fields = ["id", "amount", "status", "outcome", "message", "receipt", "retry_available",
+                  "payout_status", "payout_receipt", "payout_message", "created_at"]
+
+    def get_receipt(self, payment):
+        return payment.receipt if payment.status == MpesaPayment.Status.SUCCEEDED else ""
+
+    def get_payout_message(self, payment):
+        return payment.payout_message or (MpesaPayment.TIMEOUT_MESSAGE if payment.payout_timed_out else "")
+
+    def get_retry_available(self, payment):
+        return retry_available(payment)
+
+
 class PaymentSerializer(serializers.ModelSerializer):
     method_display = serializers.CharField(source="get_method_display", read_only=True)
 
@@ -297,6 +395,11 @@ class PaymentSerializer(serializers.ModelSerializer):
         model = WagePayment
         fields = ["id", "amount", "method", "method_display", "reference", "note", "paid_at"]
         read_only_fields = ["paid_at"]
+
+    def validate_method(self, method):
+        if method == WagePayment.Method.MPESA:
+            raise serializers.ValidationError("M-Pesa wages are paid with the Pay with M-Pesa button.")
+        return method
 
     def validate_amount(self, amount):
         balance = self.context.get("balance")
@@ -389,11 +492,34 @@ class AdminUserSerializer(serializers.ModelSerializer):
     business_name = serializers.SerializerMethodField()
     location = serializers.SerializerMethodField()
     worker_profile_id = serializers.SerializerMethodField()
+    id_number = serializers.SerializerMethodField()
+    id_status = serializers.SerializerMethodField()
+    id_note = serializers.SerializerMethodField()
+    has_id_photo = serializers.SerializerMethodField()
 
     class Meta:
         model = User
         fields = ["id", "phone", "name", "role", "role_display", "is_verified", "is_active", "date_joined",
-                  "business_name", "location", "worker_profile_id"]
+                  "business_name", "location", "worker_profile_id", "id_number", "id_status", "id_note", "has_id_photo"]
+
+    def _worker(self, user):
+        return user.worker_profile if user.is_worker and hasattr(user, "worker_profile") else None
+
+    def get_id_number(self, user):
+        worker = self._worker(user)
+        return worker.id_number if worker else None
+
+    def get_id_status(self, user):
+        worker = self._worker(user)
+        return worker.id_status if worker else None
+
+    def get_id_note(self, user):
+        worker = self._worker(user)
+        return worker.id_note if worker else None
+
+    def get_has_id_photo(self, user):
+        worker = self._worker(user)
+        return bool(worker and worker.id_photo)
 
     def get_worker_profile_id(self, user):
         return user.worker_profile.pk if user.is_worker and hasattr(user, "worker_profile") else None

@@ -8,4 +8,4 @@ class StandardPagination(PageNumberPagination):
 
 
 class JobPagination(StandardPagination):
-    page_size = 9      
+    page_size = 9

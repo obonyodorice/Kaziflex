@@ -8,7 +8,7 @@ from core.models import Category
 
 class ApiFlowTests(APITestCase):
     def setUp(self):
-        self.category = Category.objects.create(name="Cleaning", slug="cleaning")
+        self.category = Category.objects.get(slug="cleaning")
 
     def register(self, role, phone, **extra):
         payload = {"full_name": "Test User", "phone": phone, "location": "Nairobi",
@@ -54,7 +54,6 @@ class ApiFlowTests(APITestCase):
         self.assertEqual(again.status_code, 400)
         self.assertIn("already applied", again.data["detail"])
 
-        # roles are enforced
         self.assertEqual(self.client.get("/api/employer/dashboard/").status_code, 403)
         self.client.credentials()
         self.assertEqual(self.client.get("/api/worker/dashboard/").status_code, 401)
@@ -69,7 +68,7 @@ class ApiFlowTests(APITestCase):
         money = self.client.get(f"/api/employer/applications/{application_id}/payments/").data["money"]
         self.assertEqual(money["earned"], 1000)
         paid = self.client.post(f"/api/employer/applications/{application_id}/payments/",
-                                {"amount": "600", "method": "mpesa", "reference": "QWE123RTY4"}, format="json")
+                                {"amount": "600", "method": "cash"}, format="json")
         self.assertEqual(paid.status_code, 201, paid.data)
         too_much = self.client.post(f"/api/employer/applications/{application_id}/payments/", {"amount": "500", "method": "cash"}, format="json")
         self.assertEqual(too_much.status_code, 400)
@@ -81,13 +80,13 @@ class ApiFlowTests(APITestCase):
         self.assertEqual(attendance["job"]["id"], job_id)
         self.assertEqual(attendance["results"][0]["attendance"][0]["present"], True)
         workforce = self.client.get("/api/employer/workforce/").data
-        self.assertEqual(workforce["results"][0]["payments"][0]["method_display"], "M-Pesa")
+        self.assertEqual(workforce["results"][0]["payments"][0]["method_display"], "Cash")
         self.assertEqual(self.client.get(f"/api/employer/applications/{application_id}/payments/").data["job_title"], "Office cleaners")
 
         self.client.post(f"/api/employer/jobs/{job_id}/action/", {"action": "complete"}, format="json")
         self.assertEqual(self.client.get(f"/api/employer/applications/{application_id}/rate/").data["rated_name"], "Test User")
         self.assertEqual(self.client.post(f"/api/employer/applications/{application_id}/rate/", {"score": 5}, format="json").status_code, 201)
-        self.assertEqual(self.client.get(f"/api/employer/applications/{application_id}/rate/").status_code, 400)   # already rated
+        self.assertEqual(self.client.get(f"/api/employer/applications/{application_id}/rate/").status_code, 400)
         self.as_user(worker_token)
         self.assertEqual(self.client.post(f"/api/worker/applications/{application_id}/rate/", {"score": 4, "comment": "Paid on time"}, format="json").status_code, 201)
         self.assertEqual(self.client.get("/api/worker/applications/?tab=completed").data["tabs"][3]["count"], 1)
@@ -103,9 +102,8 @@ class ApiFlowTests(APITestCase):
 
 
 class AdminPortalTests(APITestCase):
-
     def setUp(self):
-        self.category = Category.objects.create(name="Cleaning", slug="cleaning")
+        self.category = Category.objects.get(slug="cleaning")
         self.admin = User.objects.create_user(username="boss", phone="0700000001", password="Strong-pass-123", role="admin")
 
     def register(self, role, phone, **extra):
@@ -122,6 +120,7 @@ class AdminPortalTests(APITestCase):
         today = timezone.localdate().isoformat()
         employer = self.register("employer", "0712345678", business_name="Mombasa Cleaners")
         worker = self.register("worker", "0722345678")
+
         self.as_user(employer["token"])
         job_id = self.client.post("/api/employer/jobs/", {
             "title": "Office cleaners", "category": self.category.pk, "description": "Clean the office.",

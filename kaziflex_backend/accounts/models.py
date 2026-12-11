@@ -3,13 +3,10 @@ from django.core.validators import RegexValidator
 from django.db import models
 from django.db.models import Avg
 
+from .storage import private_storage
+
 
 class User(AbstractUser):
-    """One user table for everybody. `role` decides which portal they see.
-
-    Workers and employers log in with their phone number (we store it as the username too).
-    """
-
     class Role(models.TextChoices):
         WORKER = "worker", "Worker"
         EMPLOYER = "employer", "Employer"
@@ -23,7 +20,7 @@ class User(AbstractUser):
     )
     is_verified = models.BooleanField(default=False, help_text="Checked by a KaziFlex administrator")
 
-    REQUIRED_FIELDS = ["phone"]   # asked for by `createsuperuser`
+    REQUIRED_FIELDS = ["phone"]
 
     def save(self, *args, **kwargs):
         if self.is_superuser:
@@ -48,6 +45,12 @@ class User(AbstractUser):
 
 
 class WorkerProfile(models.Model):
+    class IdStatus(models.TextChoices):
+        NONE = "none", "No ID sent"
+        PENDING = "pending", "Waiting for review"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Not accepted"
+
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="worker_profile")
     location = models.CharField(max_length=100, help_text="Town or area, e.g. Likoni, Mombasa")
     bio = models.TextField(blank=True, help_text="A few words about your work experience")
@@ -55,6 +58,9 @@ class WorkerProfile(models.Model):
     skills = models.ManyToManyField("core.Category", blank=True, related_name="skilled_workers")
     photo = models.ImageField(upload_to="workers/", blank=True)
     id_number = models.CharField("National ID number", max_length=20, blank=True)
+    id_photo = models.ImageField("Photo of the front of the National ID", upload_to="worker_ids/", storage=private_storage, blank=True)
+    id_status = models.CharField(max_length=10, choices=IdStatus.choices, default=IdStatus.NONE)
+    id_note = models.CharField("Reason if the ID was not accepted", max_length=200, blank=True)
     is_available = models.BooleanField(default=True, help_text="Show me as available for work")
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -63,7 +69,6 @@ class WorkerProfile(models.Model):
 
     @property
     def average_rating(self):
-        """Average of the scores employers gave this worker (None if nobody has rated yet)."""
         result = self.applications.filter(ratings__given_by="employer").aggregate(avg=Avg("ratings__score"))
         return result["avg"]
 
@@ -85,14 +90,13 @@ class EmployerProfile(models.Model):
 
     @property
     def average_rating(self):
-        from workforce.models import Rating 
+        from workforce.models import Rating
 
         result = Rating.objects.filter(application__job__employer=self, given_by="worker").aggregate(avg=Avg("score"))
         return result["avg"]
 
 
 class Notification(models.Model):
-
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
     title = models.CharField(max_length=120)
     body = models.CharField(max_length=255, blank=True)

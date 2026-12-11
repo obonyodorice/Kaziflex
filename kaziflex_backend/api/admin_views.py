@@ -1,16 +1,19 @@
 from datetime import timedelta
 
+from django.db import transaction
 from django.db.models import Case, Count, IntegerField, Q, Sum, Value, When
 from django.db.models.functions import TruncMonth
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.models import User
+from accounts.models import User, WorkerProfile
 from accounts.notifications import notify
-from billing.models import PostingFee, Subscription
-from billing.services import revenue_totals
+from accounts.verification import approve_id, reject_id
+from billing.models import MpesaPayment, PostingFee, Subscription
+from billing.services import activate_subscription, revenue_totals
 from jobs.models import Application, Complaint, Job
 
 from .permissions import IsPlatformAdmin
@@ -50,7 +53,6 @@ class AdminDashboardView(APIView):
         revenue = {key: float(value) for key, value in revenue_totals().items()}
         status_counts = {row["status"]: row["n"] for row in posted.values("status").annotate(n=Count("id"))}
 
-       
         weeks = [(today - timedelta(days=7 * w + 6), today - timedelta(days=7 * w)) for w in range(4, -1, -1)]
         chart = {
             "labels": [start.strftime("%d %b") for start, end in weeks],
@@ -76,7 +78,6 @@ class AdminDashboardView(APIView):
         open_complaints = Complaint.objects.filter(status__in=["open", "investigating"]).count()
         pending_subscriptions = Subscription.objects.filter(status=Subscription.Status.PENDING).count()
 
-        # Moderation queue: flagged jobs first, then the newest posts.
         queue = (posted.exclude(moderation=Job.Moderation.REMOVED).select_related("category", "employer__user")
                  .annotate(flag_first=Case(When(moderation=Job.Moderation.FLAGGED, then=Value(0)),
                                            default=Value(1), output_field=IntegerField()))
@@ -139,11 +140,27 @@ class AdminUserActionView(APIView):
         if user.pk == request.user.pk:
             fail("You cannot change your own account.")
         action = request.data.get("action")
+        worker = user.worker_profile if user.is_worker and hasattr(user, "worker_profile") else None
+        if action == "verify" and worker:
+            if not worker.id_photo:
+                fail("This worker has not sent a photo of their ID yet.")
+            approve_id(worker)
+            user.refresh_from_db()
+            return Response(AdminUserSerializer(user).data)
+        if action == "reject_id" and worker:
+            if not worker.id_photo:
+                fail("This worker has not sent a photo of their ID yet.")
+            reject_id(worker, str(request.data.get("note", "")).strip())
+            user.refresh_from_db()
+            return Response(AdminUserSerializer(user).data)
         if action == "verify":
             user.is_verified = True
             notify(user, "Account verified", "Your KaziFlex account has been verified. You now show a verified badge.")
         elif action == "unverify":
             user.is_verified = False
+            if worker:
+                worker.id_status = worker.IdStatus.NONE
+                worker.save(update_fields=["id_status"])
         elif action == "suspend":
             user.is_active = False
         elif action == "reactivate":
@@ -152,6 +169,16 @@ class AdminUserActionView(APIView):
             fail("Unknown action.")
         user.save(update_fields=["is_verified", "is_active"])
         return Response(AdminUserSerializer(user).data)
+
+
+class AdminUserIdPhotoView(APIView):
+    permission_classes = [IsPlatformAdmin]
+
+    def get(self, request, pk):
+        worker = get_object_or_404(WorkerProfile, user_id=pk)
+        if not worker.id_photo:
+            raise Http404
+        return FileResponse(worker.id_photo.open("rb"), headers={"Cache-Control": "private, no-store"})
 
 
 class AdminJobsView(APIView):
@@ -207,20 +234,19 @@ class AdminSubscriptionsView(APIView):
 class AdminSubscriptionActionView(APIView):
     permission_classes = [IsPlatformAdmin]
 
+    @transaction.atomic
     def post(self, request, pk):
-        subscription = get_object_or_404(Subscription.objects.select_related("employer__user", "plan"), pk=pk)
+        subscription = get_object_or_404(Subscription.objects.select_for_update(), pk=pk)
+        if subscription.mpesa_payments.filter(status__in=MpesaPayment.OPEN_STATUSES).exists():
+            fail("Wait for the M-Pesa payment to finish before changing this subscription.")
         action = request.data.get("action")
         if action == "activate" and subscription.status == Subscription.Status.PENDING:
-            today = timezone.localdate()
-            subscription.status, subscription.started_on = Subscription.Status.ACTIVE, today
-            subscription.expires_on = today + timedelta(days=30)
-            notify(subscription.employer.user, "Subscription active",
-                   f"Your {subscription.plan.name} plan is active until {subscription.expires_on:%d %b %Y}.")
+            activate_subscription(subscription)
         elif action == "cancel" and subscription.status in (Subscription.Status.PENDING, Subscription.Status.ACTIVE):
             subscription.status = Subscription.Status.CANCELLED
+            subscription.save(update_fields=["status"])
         else:
             fail("That action is not possible for this subscription.")
-        subscription.save()
         return Response(AdminSubscriptionSerializer(subscription, context={"request": request}).data)
 
 

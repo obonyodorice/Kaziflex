@@ -35,7 +35,6 @@ class Job(models.Model):
 
     RECRUITING_STATUSES = (Status.OPEN, Status.ALMOST_FULL, Status.FULL)
     ACTIVE_STATUSES = (Status.OPEN, Status.ALMOST_FULL, Status.FULL, Status.IN_PROGRESS)
-    # Bootstrap colour name used for each status badge.
     STATUS_STYLES = {
         "draft": "secondary", "open": "success", "almost_full": "warning", "full": "danger",
         "in_progress": "primary", "completed": "dark", "cancelled": "secondary",
@@ -49,7 +48,7 @@ class Job(models.Model):
     location = models.CharField(max_length=120, help_text="e.g. Nyali, Mombasa")
 
     workers_required = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(200)])
-    workers_recruited = models.PositiveSmallIntegerField(default=0, editable=False)   # changed only in jobs/services.py
+    workers_recruited = models.PositiveSmallIntegerField(default=0, editable=False)
 
     pay_amount = models.DecimalField("pay (KES)", max_digits=8, decimal_places=2, validators=[MinValueValidator(1)])
     pay_basis = models.CharField(max_length=10, choices=PayBasis.choices, default=PayBasis.DAILY)
@@ -80,7 +79,7 @@ class Job(models.Model):
             raise ValidationError({"application_deadline": "The deadline must be on or before the job date."})
 
     def get_absolute_url(self):
-        return f"/jobs/{self.pk}/"     
+        return f"/jobs/{self.pk}/"
 
     @property
     def positions_remaining(self):
@@ -153,7 +152,6 @@ class Application(models.Model):
 
 
 class Complaint(models.Model):
-
     class Status(models.TextChoices):
         OPEN = "open", "Open"
         INVESTIGATING = "investigating", "Investigating"
