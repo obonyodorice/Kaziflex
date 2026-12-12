@@ -1,0 +1,8 @@
+db.sqlite3
+private_media/
+__pycache__/
+.env
+*.pem
+*.key
+encrypted.bin
+security_credential.txt
