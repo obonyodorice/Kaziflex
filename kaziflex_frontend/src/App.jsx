@@ -26,6 +26,8 @@ import Applicants from "./pages/employer/Applicants.jsx";
 import FindWorkers from "./pages/employer/FindWorkers.jsx";
 import Workforce from "./pages/employer/Workforce.jsx";
 import Attendance from "./pages/employer/Attendance.jsx";
+import SimpleHome from "./pages/employer/SimpleHome.jsx";
+import SimpleJob from "./pages/employer/SimpleJob.jsx";
 import RecordPayment from "./pages/employer/RecordPayment.jsx";
 import Subscription from "./pages/employer/Subscription.jsx";
 
@@ -45,6 +47,11 @@ function ScrollToTop() {
   const { pathname, hash } = useLocation();
   useEffect(() => { if (!hash) window.scrollTo(0, 0); }, [pathname, hash]);
   return null;
+}
+
+function EmployerHome() {
+  const { user } = useAuth();
+  return user.one_time ? <SimpleHome /> : <EmployerDashboard />;
 }
 
 const only = (roles, page) => <RequireRole roles={roles}>{page}</RequireRole>;
@@ -80,12 +87,13 @@ export default function App() {
           <Route path="/worker/applications/:id/rate" element={only(["worker"], <Rate />)} />
           <Route path="/accounts/worker/profile" element={only(["worker"], <WorkerProfile />)} />
 
-          <Route path="/employer/dashboard" element={only(["employer"], <EmployerDashboard />)} />
+          <Route path="/employer/dashboard" element={only(["employer"], <EmployerHome />)} />
           <Route path="/employer/jobs" element={only(["employer"], <EmployerJobs />)} />
           <Route path="/employer/jobs/new" element={only(["employer"], <JobForm />)} />
           <Route path="/employer/jobs/:id/edit" element={only(["employer"], <JobForm />)} />
           <Route path="/employer/jobs/:id/confirm" element={only(["employer"], <ConfirmJob />)} />
           <Route path="/employer/jobs/:id/applicants" element={only(["employer"], <Applicants />)} />
+          <Route path="/employer/jobs/:id/manage" element={only(["employer"], <SimpleJob />)} />
           <Route path="/employer/find-workers" element={only(["employer"], <FindWorkers />)} />
           <Route path="/employer/workforce" element={only(["employer"], <Workforce mode="workforce" />)} />
           <Route path="/employer/payments" element={only(["employer"], <Workforce mode="payments" />)} />

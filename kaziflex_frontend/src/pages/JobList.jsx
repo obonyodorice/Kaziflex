@@ -41,7 +41,7 @@ export default function JobList() {
             <div className="row g-2 mt-1">
               <div className="col-md-4"><label className="visually-hidden" htmlFor="id_min_pay">Minimum pay (KES)</label><input type="number" name="min_pay" min="0" step="any" id="id_min_pay" defaultValue={query.min_pay} /></div>
               <div className="col-md-4"><label className="visually-hidden" htmlFor="id_pay_basis">Pay basis</label>
-                <select name="pay_basis" id="id_pay_basis" defaultValue={query.pay_basis}><option value="">Hourly or daily</option><option value="hourly">per hour</option><option value="daily">per day</option></select></div>
+                <select name="pay_basis" id="id_pay_basis" defaultValue={query.pay_basis}><option value="">Any pay basis</option><option value="hourly">per hour</option><option value="daily">per day</option><option value="weekly">per week</option></select></div>
               <div className="col-md-4"><label className="visually-hidden" htmlFor="id_date">Job date</label><input type="date" name="date" id="id_date" defaultValue={query.date} /></div>
             </div>
           </details>

@@ -13,7 +13,7 @@ export default function Rate() {
   const navigate = useNavigate();
   const { flash } = useFlash();
   const side = user.is_employer ? "employer" : "worker";
-  const back = user.is_employer ? "/employer/workforce" : "/worker/jobs/completed";
+  const back = user.one_time ? "/employer/dashboard" : user.is_employer ? "/employer/workforce" : "/worker/jobs/completed";
   const { data, error: loadError } = useApi(`/${side}/applications/${id}/rate/`);
   const [score, setScore] = useState("");
   const [comment, setComment] = useState("");

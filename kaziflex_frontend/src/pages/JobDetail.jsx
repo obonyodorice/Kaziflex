@@ -62,7 +62,8 @@ export default function JobDetail() {
 
             <div className="fact-grid my-4">
               <div className="fact"><small>Pay</small><strong>KES {intcomma(floatformat(job.pay_amount, 0))}</strong> {job.pay_basis_display}</div>
-              <div className="fact"><small>Job date</small><strong>{dateFmt(job.job_date, "D, j M Y")}</strong></div>
+              <div className="fact"><small>Job date</small><strong>{dateFmt(job.job_date, "D, j M Y")}{job.end_date && job.end_date !== job.job_date && <> to {dateFmt(job.end_date, "D, j M Y")} ({job.work_days_display})</>}</strong></div>
+              {job.pay_schedule && <div className="fact"><small>Workers are paid</small><strong>{job.pay_schedule_display}</strong></div>}
               <div className="fact"><small>Working hours</small><strong>{job.working_hours}</strong></div>
               <div className="fact"><small>Apply before</small><strong>{dateFmt(job.application_deadline, "j M Y")}</strong></div>
             </div>

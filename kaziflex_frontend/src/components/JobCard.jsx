@@ -23,7 +23,7 @@ export default function JobCard({ job }) {
 
           <ul className="job-meta">
             <li><i className="bi bi-geo-alt" />{job.location}</li>
-            <li><i className="bi bi-calendar-event" />{dateFmt(job.job_date, "D, j M Y")}</li>
+            <li><i className="bi bi-calendar-event" />{dateFmt(job.job_date, "D, j M Y")}{job.end_date > job.job_date && <> to {dateFmt(job.end_date, "D, j M Y")}</>}</li>
             <li><i className="bi bi-clock" />{job.working_hours}</li>
           </ul>
 

@@ -41,6 +41,17 @@ a { text-decoration: none; }
 .kf-brand svg { display: block; }
 .kf-navbar .nav-link { color: var(--kf-text); font-weight: 500; }
 .kf-navbar .nav-link:hover, .kf-navbar .nav-link.active { color: var(--kf-blue); }
+.kf-brand-logo {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+}
+
+.kf-navbar .kf-brand {
+    white-space: nowrap;
+}
 
 .section { padding: 4.5rem 0; }
 .section-title { font-weight: 800; color: var(--kf-navy); letter-spacing: -.02em; }
@@ -162,6 +173,14 @@ a { text-decoration: none; }
 .kf-footer h6 { color: #fff; font-weight: 700; margin-bottom: .9rem; }
 .kf-footer ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .45rem; }
 .kf-footer .kf-brand { color: #fff; }
+.kf-footer-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: .55rem;
+    font-weight: 800;
+    font-size: 1.35rem;
+    margin-bottom: 1rem;
+}
 
 .kf-form input:not([type=checkbox]):not([type=radio]):not([type=file]),
 .kf-form select, .kf-form textarea {
@@ -485,3 +504,10 @@ a:focus-visible, button:focus-visible, summary:focus-visible, .chip:focus-visibl
 
 .band-blue { background: linear-gradient(180deg, #E3ECFF 0%, #EEF4FF 100%); border-top: 1px solid #D3E1FF; border-bottom: 1px solid #D3E1FF; }
 .band-blue .panel, .band-blue .price-card:not(.dark), .band-blue .kf-accordion .accordion-item { box-shadow: 0 6px 18px rgba(11, 31, 75, .06); }
+.kf-dashboard-logo {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+    display: block;
+    flex-shrink: 0;
+}

@@ -15,7 +15,10 @@ function Navbar() {
   return (
     <nav className="navbar navbar-expand-lg kf-navbar sticky-top" aria-label="Main navigation">
       <div className="container">
-        <Link className="kf-brand" to="/"><Logo /><span>KaziFlex</span></Link>
+        <Link className="kf-brand" to="/">
+            <img src="/favicon.jpg" alt="KaziFlex" className="kf-brand-logo" />
+            <span>KaziFlex</span>
+        </Link>
         <button className="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#publicNav" aria-controls="publicNav" aria-expanded="false" aria-label="Open menu">
           <span className="navbar-toggler-icon" />
         </button>
@@ -54,7 +57,10 @@ function Footer() {
       <div className="container">
         <div className="row gy-4">
           <div className="col-lg-5">
-            <Link className="kf-brand mb-3" to="/"><Logo /><span>KaziFlex</span></Link>
+          <Link className="kf-footer-brand" to="/">
+            <img src="/favicon.jpg" alt="KaziFlex" className="kf-brand-logo" />
+            <span>KaziFlex</span>
+          </Link>
             <p className="mb-0" style={{ maxWidth: "24rem" }}>A Kenyan marketplace that connects people looking for casual, hands-on jobs with employers who need reliable workers.</p>
           </div>
           <div className="col-6 col-lg-2 offset-lg-1">
@@ -144,7 +150,15 @@ function Sidebar() {
             </div>
           </div>
 
-          {user.is_employer ? (
+          {user.one_time ? (
+            <>
+              <SideLink to="/employer/dashboard" icon="bi-house-door-fill" starts={["/employer/dashboard", /^\/employer\/jobs\/\d+\/manage$/]}>Dashboard</SideLink>
+              <SideLink to="/employer/jobs/new" icon="bi-plus-circle" starts={["/employer/jobs/new", /^\/employer\/jobs\/\d+\/confirm$/]}>Post a Job</SideLink>
+              <SideLink to="/employer/jobs" icon="bi-briefcase" starts={["/employer/jobs", /^\/employer\/jobs\/\d+\/(applicants|edit)$/]}>My Jobs &amp; Applicants</SideLink>
+              <SideLink to="/accounts/notifications" icon="bi-bell" badge={unread}>Notifications</SideLink>
+              <SideLink to="/accounts/employer/profile" icon="bi-person">My Profile</SideLink>
+            </>
+          ) : user.is_employer ? (
             <>
               <SideLink to="/employer/dashboard" icon="bi-house-door-fill">Dashboard</SideLink>
               <SideLink to="/employer/jobs/new" icon="bi-plus-circle" starts={["/employer/jobs/new", /^\/employer\/jobs\/\d+\/confirm$/]}>Post a Job</SideLink>
@@ -176,7 +190,7 @@ function Sidebar() {
           )}
 
           <div className="side-bottom">
-            {user.is_employer ? (
+            {user.one_time ? null : user.is_employer ? (
               <div className="side-promo">
                 <strong><i className="bi bi-gem text-warning" /> Upgrade to a plan</strong>
                 <p>Post more jobs for one monthly price.</p>

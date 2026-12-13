@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, errorText, fieldErrors } from "../../api.js";
 import { useFlash } from "../../flash.jsx";
 import { useApi, useTitle } from "../../hooks.js";
@@ -13,6 +13,9 @@ const kes = (n) => `KES ${intcomma(floatformat(n, 0))}`;
 export default function RecordPayment() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const jobId = params.get("job");
+  const back = jobId ? `/employer/jobs/${jobId}/manage` : "/employer/payments";
   const { flash } = useFlash();
   const { data, error: loadError, loading, reload } = useApi(`/employer/applications/${id}/payments/`);
   const { data: lastPayment, loading: loadingPayment } = useApi(`/employer/applications/${id}/wage-payment/`);
@@ -30,7 +33,7 @@ export default function RecordPayment() {
 
   const done = () => {
     flash("success", `Wages sent to ${data.worker_name}.`);
-    navigate("/employer/payments");
+    navigate(back);
   };
 
   const saveCash = async (e) => {
@@ -38,7 +41,7 @@ export default function RecordPayment() {
     try {
       await api(`/employer/applications/${id}/payments/`, { method: "POST", body: cash });
       flash("success", "Cash payment recorded.");
-      navigate("/employer/payments");
+      navigate(back);
     } catch (err) { setCashError(err); setBusy(false); reload(); }
   };
 

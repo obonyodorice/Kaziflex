@@ -2,6 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, errorText } from "../../api.js";
 import { useFlash } from "../../flash.jsx";
 import { useApi, useTitle } from "../../hooks.js";
+import { useAuth } from "../../auth.jsx";
 import { dateFmt } from "../../format.js";
 import { ErrorNote, JobStatusBadge, Loading, StatusFilter } from "../../components/common.jsx";
 
@@ -10,6 +11,7 @@ export default function EmployerJobs() {
   const [params] = useSearchParams();
   const status = params.get("status") || "";
   const { flash } = useFlash();
+  const { user } = useAuth();
   const { data, error, loading, reload } = useApi("/employer/jobs/", { status });
   if (loading && !data) return <Loading />;
   if (error) return <ErrorNote error={error} />;
@@ -58,7 +60,7 @@ export default function EmployerJobs() {
                         <div className="small text-secondary">{job.location}{job.recruitment_closed && <> &middot; <span className="text-danger">applications closed</span></>}</div></div>
                     </div>
                   </td>
-                  <td className="text-nowrap">{dateFmt(job.job_date, "j M Y")}</td>
+                  <td className="text-nowrap">{dateFmt(job.job_date, "j M Y")}{job.end_date > job.job_date && <> to {dateFmt(job.end_date, "j M Y")}</>}</td>
                   <td><JobStatusBadge job={job} />
                     {job.moderation !== "approved" && <div><span className="badge text-bg-danger mt-1">{job.moderation_display}</span></div>}</td>
                   <td>
@@ -72,6 +74,7 @@ export default function EmployerJobs() {
                     {job.status === "draft"
                       ? <Link className="btn btn-primary btn-sm" to={`/employer/jobs/${job.id}/confirm`}>Publish</Link>
                       : <Link className="btn btn-primary btn-sm" to={`/employer/jobs/${job.id}/applicants`}>Applicants</Link>}{" "}
+                    {user.one_time && job.workers_recruited > 0 && job.status !== "cancelled" && <><Link className="btn btn-primary btn-sm" to={`/employer/jobs/${job.id}/manage`}>Attendance &amp; pay</Link>{" "}</>}
                     <div className="dropdown d-inline-block">
                       <button className="btn btn-outline-secondary btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">More</button>
                       <ul className="dropdown-menu dropdown-menu-end shadow border-0">

@@ -13,6 +13,7 @@ function decorate(user) {
     ...user,
     is_worker: user.role === "worker",
     is_employer: user.role === "employer",
+    one_time: user.role === "employer" && profile.employer_type === "one_time",
     is_platform_admin: user.role === "admin",
     role_display: ROLE_LABELS[user.role] || user.role,
     shown_name: user.role === "employer" ? profile.business_name || user.name : user.name,

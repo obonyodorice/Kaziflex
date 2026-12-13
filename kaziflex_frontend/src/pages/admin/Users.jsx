@@ -36,7 +36,7 @@ function IdReview({ user, onClose, onDone }) {
             <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
           </div>
           <div className="modal-body">
-            <p className="mb-2"><strong>ID number typed by the worker:</strong> {user.id_number || "none"}</p>
+            <p className="mb-2"><strong>ID number typed by the user:</strong> {user.id_number || "none"}</p>
             <p className="small text-secondary">Check that the number on the card matches, the name is the same as the account name, and the photo is clear.</p>
             {failed ? <div className="alert alert-warning">The ID photo could not be loaded.</div>
               : src ? <img className="id-review-img" src={src} alt={`ID of ${user.name}`} /> : <p className="text-secondary">Loading the photo...</p>}
@@ -125,12 +125,11 @@ export default function AdminUsers() {
                       </td>
                       <td className="text-nowrap small">{dateFmt(u.date_joined, "j M Y")}</td>
                       <td className="text-end text-nowrap">
-                        {u.role === "worker" && !u.is_verified && (
+                        {!u.is_verified && (u.role === "worker" || u.role === "employer") && (
                           u.has_id_photo
                             ? <button className="btn btn-primary btn-sm" onClick={() => setReviewing(u)}><i className="bi bi-person-vcard me-1" /> Review ID</button>
                             : <span className="small text-secondary me-2">No ID sent</span>
                         )}
-                        {u.role === "employer" && !u.is_verified && <button className="btn btn-primary btn-sm" onClick={() => act(u, "verify")}><i className="bi bi-patch-check me-1" /> Verify</button>}
                         {u.is_verified && <button className="btn btn-outline-secondary btn-sm" onClick={() => act(u, "unverify")}>Remove verification</button>}{" "}
                         {u.is_active
                           ? <button className="btn btn-outline-danger btn-sm" onClick={() => act(u, "suspend")}>Suspend</button>

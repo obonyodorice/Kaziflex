@@ -7,14 +7,9 @@ import { dateFmt, floatformat, intcomma } from "../../format.js";
 import { today } from "../../format.js";
 import { ApplicationStatus, ErrorNote, JobStatusBadge, Loading } from "../../components/common.jsx";
 
-function MarkRow({ a, job, onSaved }) {
+function useMark(a, onSaved) {
   const { flash } = useFlash();
-  const [date, setDate] = useState(today());
-  const [hours, setHours] = useState("");
-  const hourly = job.pay_basis === "hourly";
-  const marked = a.attendance?.find((r) => r.date === date);
-
-  const save = async (present) => {
+  return async (date, present, hours) => {
     try {
       await api(`/employer/applications/${a.id}/attendance/`, { method: "POST", body: { date, present, hours: hours === "" ? null : hours } });
       flash("success", `Attendance saved for ${a.worker.name}.`);
@@ -24,18 +19,84 @@ function MarkRow({ a, job, onSaved }) {
       flash("danger", d && !d.detail ? Object.values(d).flat().join(" ") : errorText(err));
     }
   };
+}
 
+function WorkerHead({ a }) {
   return (
-    <div className="row-card">
-      <div className="row g-3 align-items-center">
-        <div className="col-lg-4 d-flex align-items-center gap-2">
+    <div className="d-flex align-items-center gap-2">
           {a.worker.photo ? <img className="avatar avatar-sm" src={a.worker.photo} alt="" /> : <span className="avatar avatar-sm">{a.worker.name.slice(0, 1).toUpperCase()}</span>}
           <div>
             <Link className="fw-semibold" to={`/accounts/worker/${a.worker.id}`}>{a.worker.name}</Link>
             <div className="small text-secondary"><i className="bi bi-telephone" /> {a.worker.phone}</div>
             <div className="mt-1"><ApplicationStatus a={a} /></div>
           </div>
-        </div>
+    </div>
+  );
+}
+
+// The job date, then each scheduled day up to the last work day.
+function scheduledDates(job) {
+  const dates = [job.job_date];
+  for (const d = new Date(`${job.job_date}T00:00:00Z`); ;) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const iso = d.toISOString().slice(0, 10);
+    if (iso > job.end_date) return dates;
+    const weekday = d.getUTCDay() || 7; // Monday is 1, Sunday is 7
+    if (weekday <= job.work_days) dates.push(iso);
+  }
+}
+
+function MultiDayRow({ a, job, onSaved }) {
+  const save = useMark(a, onSaved);
+  const [hours, setHours] = useState({});
+  const [extra, setExtra] = useState([]);
+  const records = Object.fromEntries((a.attendance || []).map((r) => [r.date, r]));
+  const dates = [...new Set([...scheduledDates(job), ...Object.keys(records), ...extra])].sort();
+  const unmarked = dates.filter((d) => d <= today() && !records[d]).length;
+
+  return (
+    <div className="row-card">
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+        <WorkerHead a={a} />
+        {unmarked > 0 && <span className="badge text-bg-warning">{unmarked} day{unmarked > 1 ? "s" : ""} not marked (not counted in pay)</span>}
+      </div>
+      <div className="kf-form" style={{ maxHeight: 340, overflowY: "auto" }}>
+        {dates.map((date) => {
+          const r = records[date];
+          const future = date > today();
+          const value = hours[date] ?? r?.hours ?? "";
+          return (
+            <div key={date} className={`d-flex flex-wrap align-items-center gap-2 p-2 border-bottom ${!r && !future ? "bg-warning-subtle" : ""}`}>
+              <strong className="small" style={{ minWidth: 110 }}>{dateFmt(date, "D, j M")}</strong>
+              <span className="small text-secondary flex-grow-1">{r ? (r.present ? "Present" : "Absent") : future ? "Unmarked (upcoming)" : "Unmarked"}</span>
+              {job.pay_basis === "hourly" && <input type="number" step="0.1" placeholder="Hours" aria-label={`Hours on ${date}`} style={{ width: 90 }} disabled={future} value={value} onChange={(e) => setHours({ ...hours, [date]: e.target.value })} />}
+              <button type="button" disabled={future} className={`btn btn-sm ${r?.present === true ? "btn-success" : "btn-outline-success"}`} onClick={() => save(date, true, value)}>Present</button>
+              <button type="button" disabled={future} className={`btn btn-sm ${r?.present === false ? "btn-danger" : "btn-outline-danger"}`} onClick={() => save(date, false, value)}>Absent</button>
+            </div>
+          );
+        })}
+      </div>
+      <label className="small text-secondary mt-2">Worked on another day? <input type="date" min={job.job_date} max={today()} onChange={(e) => e.target.value >= job.job_date && e.target.value <= today() && setExtra([...extra, e.target.value])} /></label>
+    </div>
+  );
+}
+
+export function MarkRow(props) {
+  return props.job.end_date > props.job.job_date ? <MultiDayRow {...props} /> : <SingleDayRow {...props} />;
+}
+
+function SingleDayRow({ a, job, onSaved }) {
+  const mark = useMark(a, onSaved);
+  const [date, setDate] = useState(today());
+  const [hours, setHours] = useState("");
+  const hourly = job.pay_basis === "hourly";
+  const marked = a.attendance?.find((r) => r.date === date);
+  const save = (present) => mark(date, present, hours);
+
+  return (
+    <div className="row-card">
+      <div className="row g-3 align-items-center">
+        <div className="col-lg-4"><WorkerHead a={a} /></div>
 
         <div className="col-lg-8">
           <form className="kf-form" onSubmit={(e) => e.preventDefault()}>
@@ -62,7 +123,7 @@ function MarkRow({ a, job, onSaved }) {
       {a.attendance && a.attendance.length > 0 && (
         <div className="mt-3 d-flex flex-wrap gap-1 align-items-center">
           <small className="text-secondary me-1">Recent:</small>
-          {a.attendance.map((r) => (
+          {a.attendance.slice(0, 7).map((r) => (
             <span key={r.id} className={`pill ${r.present ? "pill-new" : "pill-danger"}`}>
               {dateFmt(r.date, "j M")} &middot; {r.present ? <><i className="bi bi-check-circle-fill" /> Present{r.hours ? ` ${r.hours}h` : ""}</> : <><i className="bi bi-x-circle-fill" /> Absent</>}
             </span>
