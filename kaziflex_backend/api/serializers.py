@@ -28,6 +28,7 @@ class CategorySerializer(serializers.ModelSerializer):
 
 
 class EmployerMiniSerializer(serializers.ModelSerializer):
+    business_name = serializers.CharField(source="display_name", read_only=True)
     is_verified = serializers.BooleanField(source="user.is_verified", read_only=True)
     average_rating = serializers.ReadOnlyField()
     logo = serializers.ImageField(read_only=True)
@@ -59,22 +60,12 @@ class WorkerCardSerializer(serializers.ModelSerializer):
         return worker.user.phone if self.context.get("show_phone") else None
 
 
-class WorkerProfileSerializer(serializers.ModelSerializer):
-    full_name = serializers.CharField(source="user.first_name", max_length=100)
-    skills = serializers.PrimaryKeyRelatedField(many=True, queryset=Category.objects.all(), required=False)
-    skills_detail = CategorySerializer(source="skills", many=True, read_only=True)
-    average_rating = serializers.ReadOnlyField()
-    jobs_completed = serializers.ReadOnlyField()
+class IdVerificationSerializer(serializers.ModelSerializer):
+    """National ID upload and checks, the same for workers and employers."""
+
     id_photo = serializers.ImageField(write_only=True, required=False)
     has_id_photo = serializers.SerializerMethodField()
     is_verified = serializers.BooleanField(source="user.is_verified", read_only=True)
-
-    class Meta:
-        model = WorkerProfile
-        fields = ["id", "full_name", "photo", "location", "experience_years", "skills", "skills_detail", "bio",
-                  "id_number", "id_photo", "has_id_photo", "id_status", "id_note", "is_verified", "is_available",
-                  "average_rating", "jobs_completed"]
-        read_only_fields = ["id_status", "id_note"]
 
     def get_has_id_photo(self, profile):
         return bool(profile.id_photo)
@@ -85,7 +76,7 @@ class WorkerProfileSerializer(serializers.ModelSerializer):
             return value
         if not (value.isdigit() and 7 <= len(value) <= 9):
             raise serializers.ValidationError("Enter your National ID number using digits only (7 to 9 digits).")
-        if WorkerProfile.objects.filter(id_number=value).exclude(pk=getattr(self.instance, "pk", None)).exists():
+        if self.Meta.model.objects.filter(id_number=value).exclude(pk=getattr(self.instance, "pk", None)).exists():
             raise serializers.ValidationError("This ID number is already used on another account.")
         return value
 
@@ -105,31 +96,52 @@ class WorkerProfileSerializer(serializers.ModelSerializer):
         return attrs
 
     def update(self, instance, validated_data):
-        user_data = validated_data.pop("user", {})
-        skills = validated_data.pop("skills", None)
-        for field, value in validated_data.items():
-            setattr(instance, field, value)
         sent_new_id = "id_photo" in validated_data
         if sent_new_id:
-            instance.id_status = WorkerProfile.IdStatus.PENDING
-            instance.id_note = ""
-        instance.save()
-        if skills is not None:
-            instance.skills.set(skills)
-        if "first_name" in user_data:
-            instance.user.first_name = user_data["first_name"]
-            instance.user.save(update_fields=["first_name"])
+            validated_data.update(id_status=WorkerProfile.IdStatus.PENDING, id_note="")
+        instance = super().update(instance, validated_data)
         if sent_new_id:
             tell_admins_about_new_id(instance)
         return instance
 
 
-class EmployerProfileSerializer(serializers.ModelSerializer):
+class WorkerProfileSerializer(IdVerificationSerializer):
+    full_name = serializers.CharField(source="user.first_name", max_length=100)
+    skills = serializers.PrimaryKeyRelatedField(many=True, queryset=Category.objects.all(), required=False)
+    skills_detail = CategorySerializer(source="skills", many=True, read_only=True)
+    average_rating = serializers.ReadOnlyField()
+    jobs_completed = serializers.ReadOnlyField()
+
+    class Meta:
+        model = WorkerProfile
+        fields = ["id", "full_name", "photo", "location", "experience_years", "skills", "skills_detail", "bio",
+                  "id_number", "id_photo", "has_id_photo", "id_status", "id_note", "is_verified", "is_available",
+                  "average_rating", "jobs_completed"]
+        read_only_fields = ["id_status", "id_note"]
+
+    def update(self, instance, validated_data):
+        user_data = validated_data.pop("user", {})
+        if "first_name" in user_data:
+            instance.user.first_name = user_data["first_name"]
+            instance.user.save(update_fields=["first_name"])
+        return super().update(instance, validated_data)
+
+
+class EmployerProfileSerializer(IdVerificationSerializer):
     average_rating = serializers.ReadOnlyField()
 
     class Meta:
         model = EmployerProfile
-        fields = ["id", "business_name", "logo", "location", "description", "average_rating"]
+        fields = ["id", "employer_type", "business_name", "logo", "location", "description", "average_rating",
+                  "id_number", "id_photo", "has_id_photo", "id_status", "id_note", "is_verified"]
+        read_only_fields = ["id_status", "id_note"]
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        kind = attrs.get("employer_type", self.instance.employer_type)
+        if kind == EmployerProfile.Type.BUSINESS and not attrs.get("business_name", self.instance.business_name):
+            raise serializers.ValidationError({"business_name": "Enter your business name."})
+        return attrs
 
 
 class UserSerializer(serializers.ModelSerializer):
@@ -157,6 +169,7 @@ class RegisterSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=20)
     location = serializers.CharField(max_length=100)
     business_name = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    employer_type = serializers.CharField(required=False, allow_blank=True)
     password = serializers.CharField(write_only=True)
     password2 = serializers.CharField(write_only=True)
 
@@ -164,7 +177,7 @@ class RegisterSerializer(serializers.Serializer):
         form_class = EmployerRegisterForm if self.context["role"] == User.Role.EMPLOYER else WorkerRegisterForm
         form = form_class({
             "full_name": attrs["full_name"], "phone": attrs["phone"], "location": attrs["location"],
-            "business_name": attrs.get("business_name", ""),
+            "business_name": attrs.get("business_name", ""), "employer_type": attrs.get("employer_type", ""),
             "password1": attrs["password"], "password2": attrs["password2"],
         })
         if not form.is_valid():
@@ -192,6 +205,8 @@ class JobSerializer(serializers.ModelSerializer):
     employer = EmployerMiniSerializer(read_only=True)
     status_display = serializers.CharField(source="get_status_display", read_only=True)
     pay_display = serializers.ReadOnlyField()
+    work_days_display = serializers.CharField(source="get_work_days_display", read_only=True)
+    pay_schedule_display = serializers.CharField(source="get_pay_schedule_display", read_only=True)
     pay_basis_display = serializers.CharField(source="get_pay_basis_display", read_only=True)
     moderation_display = serializers.CharField(source="get_moderation_display", read_only=True)
     status_style = serializers.ReadOnlyField()
@@ -219,7 +234,7 @@ class JobSerializer(serializers.ModelSerializer):
                   "workers_required", "workers_recruited", "positions_remaining", "fill_percent", "status",
                   "status_display", "status_style", "recruitment_closed", "moderation", "moderation_display",
                   "image_url", "is_open_for_applications", "is_editable", "published_at", "my_status",
-                  "applicant_count", "new_count", "payment_summary"]
+                  "applicant_count", "new_count", "payment_summary", "end_date", "pay_schedule", "pay_schedule_display", "work_days", "work_days_display"]
 
 
 class JobDetailSerializer(JobSerializer):
@@ -267,7 +282,7 @@ class JobWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = Job
         fields = ["title", "category", "description", "image", "location", "workers_required", "pay_amount",
-                  "pay_basis", "working_hours", "job_date", "application_deadline", "requirements"]
+                  "pay_basis", "working_hours", "job_date", "application_deadline", "requirements", "end_date", "pay_schedule", "work_days"]
 
     def validate(self, attrs):
         data = {}
@@ -343,7 +358,7 @@ class ApplicationSerializer(serializers.ModelSerializer):
     def get_attendance(self, application):
         if not self.context.get("with_attendance"):
             return None
-        return AttendanceSerializer(list(application.attendance_records.all())[:7], many=True).data
+        return AttendanceSerializer(application.attendance_records.all(), many=True).data
 
 
 class AttendanceSerializer(serializers.ModelSerializer):
@@ -417,7 +432,7 @@ class RatingSerializer(serializers.ModelSerializer):
 
 class ReviewSerializer(serializers.ModelSerializer):
     job_title = serializers.CharField(source="application.job.title", read_only=True)
-    business_name = serializers.CharField(source="application.job.employer.business_name", read_only=True)
+    business_name = serializers.CharField(source="application.job.employer.display_name", read_only=True)
 
     class Meta:
         model = Rating
@@ -502,24 +517,27 @@ class AdminUserSerializer(serializers.ModelSerializer):
         fields = ["id", "phone", "name", "role", "role_display", "is_verified", "is_active", "date_joined",
                   "business_name", "location", "worker_profile_id", "id_number", "id_status", "id_note", "has_id_photo"]
 
-    def _worker(self, user):
-        return user.worker_profile if user.is_worker and hasattr(user, "worker_profile") else None
+    def _profile(self, user):
+        """The worker or employer profile, which holds the ID details."""
+        if user.is_worker:
+            return getattr(user, "worker_profile", None)
+        return getattr(user, "employer_profile", None) if user.is_employer else None
 
     def get_id_number(self, user):
-        worker = self._worker(user)
-        return worker.id_number if worker else None
+        profile = self._profile(user)
+        return profile.id_number if profile else None
 
     def get_id_status(self, user):
-        worker = self._worker(user)
-        return worker.id_status if worker else None
+        profile = self._profile(user)
+        return profile.id_status if profile else None
 
     def get_id_note(self, user):
-        worker = self._worker(user)
-        return worker.id_note if worker else None
+        profile = self._profile(user)
+        return profile.id_note if profile else None
 
     def get_has_id_photo(self, user):
-        worker = self._worker(user)
-        return bool(worker and worker.id_photo)
+        profile = self._profile(user)
+        return bool(profile and profile.id_photo)
 
     def get_worker_profile_id(self, user):
         return user.worker_profile.pk if user.is_worker and hasattr(user, "worker_profile") else None

@@ -5,6 +5,10 @@ from .models import User, WorkerProfile
 from .notifications import notify
 
 
+def _profile_link(user):
+    return f"/accounts/{'employer' if user.is_employer else 'worker'}/profile"
+
+
 @transaction.atomic
 def approve_id(profile):
     profile.id_status = WorkerProfile.IdStatus.APPROVED
@@ -12,7 +16,7 @@ def approve_id(profile):
     profile.save(update_fields=["id_status", "id_note"])
     profile.user.is_verified = True
     profile.user.save(update_fields=["is_verified"])
-    notify(profile.user, "Account verified", "Your ID was checked and your KaziFlex account is now verified.", "/accounts/worker/profile")
+    notify(profile.user, "Account verified", "Your ID was checked and your KaziFlex account is now verified.", _profile_link(profile.user))
 
 
 @transaction.atomic
@@ -22,7 +26,7 @@ def reject_id(profile, reason=""):
     profile.save(update_fields=["id_status", "id_note"])
     profile.user.is_verified = False
     profile.user.save(update_fields=["is_verified"])
-    notify(profile.user, "ID not accepted", profile.id_note + " Please upload a clear photo of the front of your ID.", "/accounts/worker/profile")
+    notify(profile.user, "ID not accepted", profile.id_note + " Please upload a clear photo of the front of your ID.", _profile_link(profile.user))
 
 
 def tell_admins_about_new_id(profile):

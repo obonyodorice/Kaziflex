@@ -27,6 +27,17 @@ class Job(models.Model):
     class PayBasis(models.TextChoices):
         HOURLY = "hourly", "per hour"
         DAILY = "daily", "per day"
+        WEEKLY = "weekly", "per week"
+
+    class PaySchedule(models.TextChoices):
+        DAILY = "daily", "Every day"
+        WEEKLY = "weekly", "Every week"
+        END = "end", "At the end of the job"
+
+    class WorkDays(models.IntegerChoices):
+        WEEKDAYS = 5, "Monday to Friday"
+        SIX = 6, "Monday to Saturday"
+        ALL = 7, "Every day"
 
     class Moderation(models.TextChoices):
         APPROVED = "approved", "Approved"
@@ -55,6 +66,10 @@ class Job(models.Model):
     working_hours = models.CharField(max_length=80, help_text="e.g. 8:00 AM - 5:00 PM")
     job_date = models.DateField()
     application_deadline = models.DateField()
+    end_date = models.DateField("last work day", null=True, blank=True, help_text="Leave empty for a one-day job")
+    work_days = models.PositiveSmallIntegerField("working days", choices=WorkDays.choices, default=WorkDays.ALL,
+                                                 help_text="A weekly rate is split across these days")
+    pay_schedule = models.CharField("when workers are paid", max_length=10, choices=PaySchedule.choices, blank=True)
     requirements = models.TextField("skills or requirements", blank=True)
 
     status = models.CharField(max_length=12, choices=Status.choices, default=Status.DRAFT)
@@ -77,6 +92,8 @@ class Job(models.Model):
     def clean(self):
         if self.job_date and self.application_deadline and self.application_deadline > self.job_date:
             raise ValidationError({"application_deadline": "The deadline must be on or before the job date."})
+        if self.job_date and self.end_date and self.end_date < self.job_date:
+            raise ValidationError({"end_date": "The last work day cannot be before the job date."})
 
     def get_absolute_url(self):
         return f"/jobs/{self.pk}/"

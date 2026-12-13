@@ -49,11 +49,19 @@ class WorkerRegisterForm(forms.Form):
 
 
 class EmployerRegisterForm(WorkerRegisterForm):
-    business_name = forms.CharField(max_length=120)
+    employer_type = forms.ChoiceField(choices=EmployerProfile.Type.choices, required=False)
+    business_name = forms.CharField(max_length=120, required=False)
     location = forms.CharField(max_length=100, label="Business location", help_text="e.g. Industrial Area, Nairobi")
     field_order = ["full_name", "business_name", "phone", "location", "password1", "password2"]
 
+    def clean(self):
+        cleaned = super().clean()
+        cleaned["employer_type"] = cleaned.get("employer_type") or EmployerProfile.Type.BUSINESS
+        if cleaned["employer_type"] == EmployerProfile.Type.BUSINESS and not cleaned.get("business_name"):
+            self.add_error("business_name", "Enter your business name.")
+        return cleaned
+
     def create_profile(self, user):
-        EmployerProfile.objects.create(
-            user=user, business_name=self.cleaned_data["business_name"], location=self.cleaned_data["location"]
-        )
+        data = self.cleaned_data
+        EmployerProfile.objects.create(user=user, employer_type=data["employer_type"],
+                                       business_name=data.get("business_name", ""), location=data["location"])

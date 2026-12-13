@@ -11,13 +11,20 @@ class JobForm(forms.ModelForm):
     class Meta:
         model = Job
         fields = ["title", "category", "description", "image", "location", "workers_required", "pay_amount",
-                  "pay_basis", "working_hours", "job_date", "application_deadline", "requirements"]
+                  "pay_basis", "working_hours", "job_date", "application_deadline", "requirements", "end_date", "pay_schedule", "work_days"]
         widgets = {
             "job_date": forms.DateInput(attrs={"type": "date"}),
             "application_deadline": forms.DateInput(attrs={"type": "date"}),
             "description": forms.Textarea(attrs={"rows": 4}),
             "requirements": forms.Textarea(attrs={"rows": 3}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["work_days"].required = False
+
+    def clean_work_days(self):
+        return self.cleaned_data.get("work_days") or Job.WorkDays.ALL
 
     def clean(self):
         cleaned = super().clean()
@@ -55,5 +62,5 @@ class JobFilterForm(forms.Form):
                                widget=forms.TextInput(attrs={"placeholder": "Location, e.g. Mombasa"}))
     category = forms.ModelChoiceField(queryset=Category.objects.all(), required=False, empty_label="All categories")
     min_pay = forms.DecimalField(required=False, min_value=0, label="Minimum pay (KES)")
-    pay_basis = forms.ChoiceField(required=False, choices=[("", "Hourly or daily")] + list(Job.PayBasis.choices))
+    pay_basis = forms.ChoiceField(required=False, choices=[("", "Any pay basis")] + list(Job.PayBasis.choices))
     date = forms.DateField(required=False, widget=forms.DateInput(attrs={"type": "date"}), label="Job date")

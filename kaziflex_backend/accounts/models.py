@@ -78,15 +78,29 @@ class WorkerProfile(models.Model):
 
 
 class EmployerProfile(models.Model):
+    class Type(models.TextChoices):
+        ONE_TIME = "one_time", "One-time / occasional"
+        BUSINESS = "business", "Regular / business"
+
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="employer_profile")
-    business_name = models.CharField(max_length=120)
+    employer_type = models.CharField(max_length=10, choices=Type.choices, default=Type.BUSINESS)
+    business_name = models.CharField(max_length=120, blank=True)
     location = models.CharField(max_length=100, help_text="Town or area, e.g. Industrial Area, Nairobi")
     description = models.TextField(blank=True, help_text="What does your business do?")
     logo = models.ImageField(upload_to="employers/", blank=True)
+    id_number = models.CharField("National ID number", max_length=20, blank=True)
+    id_photo = models.ImageField("Photo of the front of the National ID", upload_to="employer_ids/", storage=private_storage, blank=True)
+    id_status = models.CharField(max_length=10, choices=WorkerProfile.IdStatus.choices, default=WorkerProfile.IdStatus.NONE)
+    id_note = models.CharField("Reason if the ID was not accepted", max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return self.business_name
+        return self.display_name
+
+    @property
+    def display_name(self):
+        """The business name, or the person's own name when there is no business."""
+        return self.business_name or self.user.display_name
 
     @property
     def average_rating(self):

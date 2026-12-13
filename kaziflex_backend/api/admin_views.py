@@ -28,7 +28,7 @@ def _activity_feed():
                        "title": f"New {u.get_role_display().lower()} registered", "detail": u.display_name})
     for j in Job.objects.filter(published_at__isnull=False).select_related("employer").order_by("-published_at")[:5]:
         events.append({"when": j.published_at, "icon": "bi-briefcase-fill", "tone": "success",
-                       "title": "New job posted", "detail": f"{j.title} - {j.employer.business_name}"})
+                       "title": "New job posted", "detail": f"{j.title} - {j.employer.display_name}"})
     for a in Application.objects.select_related("worker__user", "job").order_by("-applied_at")[:5]:
         events.append({"when": a.applied_at, "icon": "bi-send-fill", "tone": "warning",
                        "title": "New application", "detail": f"{a.worker.user.display_name} applied for {a.job.title}"})
@@ -37,7 +37,7 @@ def _activity_feed():
                        "title": "New complaint", "detail": c.subject})
     for sub in Subscription.objects.select_related("employer", "plan").order_by("-created_at")[:3]:
         events.append({"when": sub.created_at, "icon": "bi-credit-card-fill", "tone": "purple",
-                       "title": "Subscription requested", "detail": f"{sub.employer.business_name} - {sub.plan.name}"})
+                       "title": "Subscription requested", "detail": f"{sub.employer.display_name} - {sub.plan.name}"})
     events.sort(key=lambda e: e["when"], reverse=True)
     return events[:7]
 
@@ -140,27 +140,22 @@ class AdminUserActionView(APIView):
         if user.pk == request.user.pk:
             fail("You cannot change your own account.")
         action = request.data.get("action")
-        worker = user.worker_profile if user.is_worker and hasattr(user, "worker_profile") else None
-        if action == "verify" and worker:
-            if not worker.id_photo:
-                fail("This worker has not sent a photo of their ID yet.")
-            approve_id(worker)
+        profile = (getattr(user, "worker_profile", None) if user.is_worker
+                   else getattr(user, "employer_profile", None) if user.is_employer else None)
+        if action in ("verify", "reject_id") and profile:
+            if not profile.id_photo:
+                fail("This person has not sent a photo of their ID yet.")
+            if action == "verify":
+                approve_id(profile)
+            else:
+                reject_id(profile, str(request.data.get("note", "")).strip())
             user.refresh_from_db()
             return Response(AdminUserSerializer(user).data)
-        if action == "reject_id" and worker:
-            if not worker.id_photo:
-                fail("This worker has not sent a photo of their ID yet.")
-            reject_id(worker, str(request.data.get("note", "")).strip())
-            user.refresh_from_db()
-            return Response(AdminUserSerializer(user).data)
-        if action == "verify":
-            user.is_verified = True
-            notify(user, "Account verified", "Your KaziFlex account has been verified. You now show a verified badge.")
-        elif action == "unverify":
+        if action == "unverify":
             user.is_verified = False
-            if worker:
-                worker.id_status = worker.IdStatus.NONE
-                worker.save(update_fields=["id_status"])
+            if profile:
+                profile.id_status = WorkerProfile.IdStatus.NONE
+                profile.save(update_fields=["id_status"])
         elif action == "suspend":
             user.is_active = False
         elif action == "reactivate":
@@ -175,10 +170,11 @@ class AdminUserIdPhotoView(APIView):
     permission_classes = [IsPlatformAdmin]
 
     def get(self, request, pk):
-        worker = get_object_or_404(WorkerProfile, user_id=pk)
-        if not worker.id_photo:
+        user = get_object_or_404(User, pk=pk)
+        profile = getattr(user, "worker_profile", None) or getattr(user, "employer_profile", None)
+        if not profile or not profile.id_photo:
             raise Http404
-        return FileResponse(worker.id_photo.open("rb"), headers={"Cache-Control": "private, no-store"})
+        return FileResponse(profile.id_photo.open("rb"), headers={"Cache-Control": "private, no-store"})
 
 
 class AdminJobsView(APIView):

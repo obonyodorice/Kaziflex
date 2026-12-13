@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from billing.models import MpesaPayment
 
@@ -10,6 +10,9 @@ def application_money(application):
     records = [r for r in application.attendance_records.all() if r.present]
     if job.pay_basis == "daily":
         earned = job.pay_amount * len(records)
+    elif job.pay_basis == "weekly":
+        # Each day present earns an equal share of the week, rounded once on the total to whole shillings.
+        earned = (job.pay_amount * len(records) / job.work_days).quantize(Decimal("1"), ROUND_HALF_UP)
     else:
         earned = job.pay_amount * sum((r.hours or ZERO for r in records), ZERO)
     paid = sum((p.amount for p in application.payments.all()), ZERO)

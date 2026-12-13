@@ -460,7 +460,7 @@ class WorkerDetailView(APIView):
 
     def get(self, request, pk):
         worker = get_object_or_404(WorkerProfile.objects.select_related("user").prefetch_related("skills"), pk=pk)
-        reviews = Rating.objects.filter(application__worker=worker, given_by="employer").select_related("application__job__employer")[:10]
+        reviews = Rating.objects.filter(application__worker=worker, given_by="employer").select_related("application__job__employer__user")[:10]
         can_see_phone = request.user.is_platform_admin or Application.objects.filter(
             worker=worker, job__employer=request.user.employer_profile).exists()
         return Response({
@@ -534,7 +534,7 @@ class PaymentsView(APIView):
         serializer.is_valid(raise_exception=True)
         payment = serializer.save(application=application)
         notify(application.worker.user, "Payment recorded",
-               f"{application.job.employer.business_name} recorded a payment of KES {payment.amount:,.0f} for '{application.job.title}'.",
+               f"{application.job.employer.display_name} recorded a payment of KES {payment.amount:,.0f} for '{application.job.title}'.",
                "/worker/jobs")
         return Response(PaymentSerializer(payment).data, status=status.HTTP_201_CREATED)
 
@@ -558,7 +558,7 @@ class RateView(APIView):
 
     def get(self, request, pk):
         application, given_by = self._load(request, pk)
-        rated = application.worker.user.display_name if given_by == Rating.GivenBy.EMPLOYER else application.job.employer.business_name
+        rated = application.worker.user.display_name if given_by == Rating.GivenBy.EMPLOYER else application.job.employer.display_name
         return Response({"rated_name": rated, "job_title": application.job.title})
 
     def post(self, request, pk):

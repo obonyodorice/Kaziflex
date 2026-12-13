@@ -275,6 +275,6 @@ def record_payout_result(callback_token, result):
     WagePayment.objects.create(application=application, amount=payment.amount, method=WagePayment.Method.MPESA,
                                reference=receipt, note="Paid through KaziFlex")
     notify(worker, "Wages received",
-           f"{employer.business_name} paid you KES {payment.amount:,.0f} for '{job.title}'. M-Pesa code {receipt}.", "/worker/jobs")
+           f"{employer.display_name} paid you KES {payment.amount:,.0f} for '{job.title}'. M-Pesa code {receipt}.", "/worker/jobs")
     notify(employer.user, "Wages sent", f"KES {payment.amount:,.0f} was sent to {worker.display_name}.", "/employer/payments")
     return payment
